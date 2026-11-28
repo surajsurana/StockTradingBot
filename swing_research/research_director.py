@@ -1698,6 +1698,50 @@ def run_turn_of_month_experiment(data: dict, start_date: date, end_date: date,
     )
 
 
+def run_day_of_week_experiment(data: dict, start_date: date, end_date: date,
+                                starting_capital: float = 1_000_000, n_walk_forward_windows: int = 3,
+                                narrative_api_key: str = "", narrative_call_fn: Optional[Callable[[str], str]] = None,
+                                experiments_dir: str = SWING_EXPERIMENTS_DIR,
+                                knowledge_base_path: str = SWING_KNOWLEDGE_BASE_PATH,
+                                skip_regime_breakdown: bool = False) -> str:
+    """
+    Thin wrapper over run_generic_swing_experiment() for the Day-of-the-
+    Week (Weekend) Effect -- same "no cross-sectional ranking at all"
+    situation as Turn-of-the-Month (every symbol is equally eligible from
+    a pure calendar standpoint), so a PER-DAY ELIGIBILITY column (varying
+    by date, not a per-symbol constant) is computed via
+    compute_daily_eligibility() and injected the same way Turn-of-the-
+    Month injects its own per-month version, via extra_columns_by_symbol
+    -- see DayOfWeekStrategy's module docstring for the full account of
+    why this diversification fix matters even more here, since this
+    signal fires on nearly every trading day rather than once a month.
+    """
+    from swing_research.strategies.day_of_week import (
+        ELIGIBLE_PER_DAY, DayOfWeekStrategy, compute_daily_eligibility,
+    )
+    from swing_research.published_research_analyst import DAY_OF_WEEK
+
+    eligibility_columns = compute_daily_eligibility(data)
+
+    strategy = DayOfWeekStrategy()
+    return run_generic_swing_experiment(
+        strategy, DAY_OF_WEEK, data, start_date, end_date, starting_capital, n_walk_forward_windows,
+        extra_columns_by_symbol=eligibility_columns,
+        narrative_api_key=narrative_api_key, narrative_call_fn=narrative_call_fn,
+        experiments_dir=experiments_dir, knowledge_base_path=knowledge_base_path,
+        skip_regime_breakdown=skip_regime_breakdown,
+        extra_parameters={
+            "day_of_week_risk_pct_per_unit": strategy.risk_pct_per_unit,
+            "day_of_week_stop_loss_pct": 0.08,
+            "day_of_week_hold_trading_days": 1,
+            "day_of_week_no_cross_sectional_selection": True,
+            "day_of_week_percentile_based_early_exit": False,
+            "day_of_week_eligible_per_day": ELIGIBLE_PER_DAY,
+            "day_of_week_avoided_weekday": "Monday",
+        },
+    )
+
+
 def run_turn_of_year_experiment(data: dict, start_date: date, end_date: date,
                                  starting_capital: float = 1_000_000,
                                  n_walk_forward_windows: int = 3,

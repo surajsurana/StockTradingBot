@@ -2987,3 +2987,104 @@ PRICE_DELAY_FACTOR_US = PublishedStrategy(
         "evidence_sufficiency_note flags."
     ),
 )
+
+
+DAY_OF_WEEK = PublishedStrategy(
+    name="Day-of-the-Week (Weekend) Effect",
+    source_citation=(
+        "French, K.R. (1980), \"Stock Returns and the Weekend Effect,\" Journal of Financial "
+        "Economics, Vol. 8, No. 1."
+    ),
+    mechanism=(
+        "Average Close-to-Close returns differ systematically by the weekday on which they are "
+        "realized -- specifically, the average Monday return (Friday Close to Monday Close) is "
+        "significantly NEGATIVE, while every other weekday's average return is positive. One of "
+        "the earliest documented market-efficiency anomalies, and, per the roadmap candidate "
+        "profile's own evidence_sufficiency_note, the weakest evidentiary case in this program's "
+        "entire roadmap -- most modern replications find the effect has largely decayed in liquid "
+        "markets. Second pure CALENDAR/SEASONALITY mechanism in this program after Turn-of-the-"
+        "Month -- no per-symbol selection criterion at all, since the finding is about which day a "
+        "return is earned on, not about selecting specific stocks."
+    ),
+    rules=(
+        "Return attribution by weekday: return_t = Close_t / Close_{t-1} - 1, attributed to the "
+        "weekday of t. The paper's finding is that this return is significantly negative "
+        "specifically when t is a Monday (equivalently, the Friday-Close-to-Monday-Close window), "
+        "and positive on every other weekday on average."
+    ),
+    variant_chosen=(
+        "Long-only, applied per-symbol to every stock in the universe uniformly (see "
+        "scope_reductions below for why) -- enter at Close on every trading day whose own next "
+        "trading day is not a Monday, exit exactly 1 trading day later (computed by row position, "
+        "not a calendar-day approximation). This is the long-only-compatible expression of the "
+        "roadmap candidate profile's own `direction` field (\"avoid/short-window around specific "
+        "weekdays\"): the strategy deliberately never holds a position whose exit lands on a "
+        "Monday, the one weekday French's own finding says is bad."
+    ),
+    scope_reductions=(
+        "APPLIED PER-SYMBOL, UNIFORMLY, NOT AS A MARKET-INDEX TIMING SIGNAL (disclosed) -- same "
+        "adaptation as Turn-of-the-Month: the original paper tests the aggregate market (index) "
+        "return; this platform's Strategy interface is per-symbol, so every symbol in the universe "
+        "qualifies on the same calendar day. "
+        "LONG-ONLY AVOID, NOT A GENUINE SHORT of the Monday window -- this codebase has no NSE "
+        "cash SLB infrastructure for a genuine short, same reason as every other strategy in this "
+        "program; avoiding exposure to the window (never entering a trade whose exit lands on a "
+        "Monday) is the long-only-compatible test of 'avoid' from the roadmap's own direction "
+        "field, in place of an actual short position over the weekend. "
+        "'NEXT TRADING DAY IS MONDAY', NOT 'TODAY IS FRIDAY' -- the skip-entry check looks at the "
+        "next row's own weekday (holiday-robust: whichever trading day actually precedes a Monday "
+        "in a given week, ordinarily Friday but Thursday if Friday is a market holiday, is the one "
+        "that skips entry) rather than hard-coding weekday==Friday. "
+        "DIVERSIFICATION FIX, same per-period combined-rank mechanism as Turn-of-the-Month's own "
+        "'ATTEMPT 2' (see that strategy's module docstring for the full empirical account of why a "
+        "naive universe-wide signal collapses onto the same alphabetically-early ~10 symbols under "
+        "the shared engine's max_units_total=10 cap) -- here keyed by CALENDAR DATE rather than "
+        "month, since this signal fires on nearly every trading day rather than once a month, "
+        "making the same collapse risk even more acute if left unfixed. Injects its column via "
+        "extra_columns_by_symbol, the same mechanism Turn-of-the-Month already uses for its own "
+        "per-month version -- does not change the shared backtesting engine or any other "
+        "strategy's own frozen results. "
+        "HOLDING PERIOD computed by ROW POSITION (exactly 1 trading day after entry), not the "
+        "generic trading-day-to-calendar-day approximation every longer-hold strategy in this "
+        "program uses -- matches the roadmap candidate profile's own holding_days_min=max=1. "
+        "PROTECTIVE STOP-LOSS (8%) and POSITION SIZING (1% risk per unit) are NOT PART OF THE "
+        "ORIGINAL METHODOLOGY AT ALL -- the source paper is a market-return-pattern study with no "
+        "position-level risk management whatsoever, same disclosed gap as Turn-of-the-Month. "
+        "TRANSACTION COSTS are not modeled by this platform's backtesting engine yet (disclosed in "
+        "the roadmap candidate profile's own known_weaknesses) -- given the very small expected "
+        "per-trade edge this effect carries even if genuinely present, this is flagged there as "
+        "very plausibly large enough to erase any measured effect entirely."
+    ),
+    distinctiveness=(
+        "Second pure calendar/seasonality mechanism in this program after Turn-of-the-Month -- no "
+        "percentile ranking, no external market-index series, no rolling-window formation period "
+        "of any kind. Distinct from Turn-of-the-Month in frequency and anchor: Turn-of-the-Month "
+        "fires once a month on a 3-trading-day hold; this fires on nearly every trading day on a "
+        "1-trading-day hold, anchored to the WEEKLY calendar (which trading day precedes a Monday) "
+        "rather than the monthly calendar. Needs essentially no historical warm-up "
+        "(min_lookback_days=1), the same structural situation as Turn-of-the-Month."
+    ),
+    assumptions_impact=(
+        "Per-symbol application instead of an index-level timing signal: DIRECTIONALLY UNKNOWN -- "
+        "same reasoning and estimate as Turn-of-the-Month's identical adaptation. "
+        "Long-only avoid instead of a genuine short of the Monday window: DIRECTIONALLY UNKNOWN -- "
+        "this backtest tests whether avoiding the Monday-exit window improves on a baseline that "
+        "does not avoid it, a related but distinct question from directly shorting that window. "
+        "Per-day combined-rank diversification fix: MODERATE, LIKELY POSITIVE for external "
+        "validity -- same reasoning as Turn-of-the-Month's identical fix, and more consequential "
+        "here given this signal's much higher firing frequency. "
+        "Row-position-based 1-trading-day exit (kept faithful, not approximated): NEGLIGIBLE "
+        "incremental risk, more precise than the generic calendar-day approximation used "
+        "elsewhere. "
+        "Protective stop-loss (8%) and position sizing (1% risk/unit): MINOR by themselves, but "
+        "structurally significant in that NEITHER exists in the source paper at all -- and at only "
+        "a 1-trading-day hold, the 8% stop is expected to be a near-total no-op, likely an even "
+        "smaller practical impact than Turn-of-the-Month's own identical disclosure given the "
+        "shorter hold. "
+        "Unmodeled transaction costs: per the roadmap candidate profile's own known_weaknesses, "
+        "this is the single largest open risk to this candidate's result being economically "
+        "meaningful even if statistically present -- explicitly NOT corrected for here, same as "
+        "every other strategy on this platform, but flagged as more likely to matter given this "
+        "candidate's own very-small-expected-edge framing."
+    ),
+)
