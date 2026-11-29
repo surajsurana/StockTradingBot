@@ -143,6 +143,20 @@ PAPER_TRADING_STRATEGY_SPECS = [
         # date-seeded tie-break is the sole ordering mechanism, same as Turtle System 2.
     ),
     PaperTradingStrategySpec(
+        strategy_key="day_of_week",
+        display_name="Day-of-the-Week (Weekend) Effect",
+        strategy_factory=lambda: __import__(
+            "swing_research.strategies.day_of_week", fromlist=["DayOfWeekStrategy"]
+        ).DayOfWeekStrategy(),
+        # Same per-day combined-rank eligibility column the research wrapper injects (see
+        # run_day_of_week_experiment()) -- already correctly named "eligible_this_day" by
+        # compute_daily_eligibility() itself, so no _renamed() wrapper needed (that helper is only
+        # for percentile fns whose Series come back named after the symbol, not the feature).
+        compute_extra_columns_fn=lambda data: __import__(
+            "swing_research.strategies.day_of_week", fromlist=["compute_daily_eligibility"]
+        ).compute_daily_eligibility(data),
+    ),
+    PaperTradingStrategySpec(
         strategy_key="turn_of_year",
         display_name="Turn-of-the-Year / January Effect",
         strategy_factory=lambda: __import__(
@@ -546,6 +560,15 @@ RESEARCH_EXPERIMENT_SPECS = [
         runner_getter=lambda: __import__(
             "swing_research.research_director", fromlist=["run_turn_of_month_experiment"]
         ).run_turn_of_month_experiment,
+    ),
+    ResearchExperimentSpec(
+        strategy_key="day_of_week",
+        variant_description=("Day-of-the-Week (Weekend) Effect (avoid entering whenever the next "
+                             "trading day is a Monday, 1-trading-day hold, applied per-symbol "
+                             "universe-wide, no cross-sectional selection)"),
+        runner_getter=lambda: __import__(
+            "swing_research.research_director", fromlist=["run_day_of_week_experiment"]
+        ).run_day_of_week_experiment,
     ),
     ResearchExperimentSpec(
         strategy_key="turn_of_year",
