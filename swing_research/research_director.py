@@ -2187,3 +2187,52 @@ def run_nifty_momentum_30_style_experiment(data: dict, start_date: date, end_dat
             "nifty_momentum_30_percentile_based_early_exit": False,
         },
     )
+
+
+def run_volume_weighted_momentum_india_experiment(data: dict, start_date: date, end_date: date,
+                                                   starting_capital: float = 1_000_000,
+                                                   n_walk_forward_windows: int = 3,
+                                                   narrative_api_key: str = "",
+                                                   narrative_call_fn: Optional[Callable[[str], str]] = None,
+                                                   experiments_dir: str = SWING_EXPERIMENTS_DIR,
+                                                   knowledge_base_path: str = SWING_KNOWLEDGE_BASE_PATH,
+                                                   skip_regime_breakdown: bool = False) -> str:
+    """
+    Thin wrapper over run_generic_swing_experiment() for Volume-Weighted
+    Momentum (India) -- computes BOTH the momentum and volume-level
+    cross-sectional percentiles ONCE up front (same pattern as every
+    other cross-sectional strategy in this program), reused across every
+    walk-forward window by run_walk_forward_generic()'s own per-window
+    slicing of extra_columns_by_symbol. Unlike every prior wrapper in this
+    module, extra_columns_by_symbol here is {symbol: pd.DataFrame} (two
+    named columns), not {symbol: pd.Series} -- see
+    compute_volume_weighted_momentum_percentile_ranks()'s own docstring
+    for why this strategy needs both percentiles simultaneously for its
+    joint screen, so no column rename is needed (the DataFrame already
+    carries its own column names).
+    """
+    from swing_research.strategies.volume_weighted_momentum_india import VolumeWeightedMomentumIndiaStrategy
+    from swing_research.published_research_analyst import VOLUME_WEIGHTED_MOMENTUM_INDIA
+    from swing_research.cross_sectional import compute_volume_weighted_momentum_percentile_ranks
+
+    extra_columns = compute_volume_weighted_momentum_percentile_ranks(data)
+
+    strategy = VolumeWeightedMomentumIndiaStrategy()
+    return run_generic_swing_experiment(
+        strategy, VOLUME_WEIGHTED_MOMENTUM_INDIA, data, start_date, end_date, starting_capital,
+        n_walk_forward_windows, extra_columns_by_symbol=extra_columns,
+        narrative_api_key=narrative_api_key, narrative_call_fn=narrative_call_fn,
+        experiments_dir=experiments_dir, knowledge_base_path=knowledge_base_path,
+        skip_regime_breakdown=skip_regime_breakdown,
+        extra_parameters={
+            "volume_weighted_momentum_india_risk_pct_per_unit": strategy.risk_pct_per_unit,
+            "volume_weighted_momentum_india_stop_loss_pct": 0.08,
+            "volume_weighted_momentum_india_momentum_percentile_threshold": 90.0,
+            "volume_weighted_momentum_india_low_volume_percentile_threshold": 30.0,
+            "volume_weighted_momentum_india_momentum_formation_days": 126,
+            "volume_weighted_momentum_india_volume_formation_days": 126,
+            "volume_weighted_momentum_india_holding_period_trading_days": 63,
+            "volume_weighted_momentum_india_single_vintage": True,
+            "volume_weighted_momentum_india_percentile_based_early_exit": False,
+        },
+    )

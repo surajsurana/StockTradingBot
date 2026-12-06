@@ -351,6 +351,21 @@ PAPER_TRADING_STRATEGY_SPECS = [
             data, __import__("data.fetch_historical", fromlist=["fetch_nifty"]).fetch_nifty(period="3y")["Close"]
         ), "nifty_alpha_low_volatility_30_percentile"),
     ),
+    PaperTradingStrategySpec(
+        strategy_key="volume_weighted_momentum_india",
+        display_name="Volume-Weighted Momentum (India)",
+        strategy_factory=lambda: __import__(
+            "swing_research.strategies.volume_weighted_momentum_india", fromlist=["VolumeWeightedMomentumIndiaStrategy"]
+        ).VolumeWeightedMomentumIndiaStrategy(),
+        # Returns {symbol: pd.DataFrame} (two named columns), not {symbol: pd.Series} -- no
+        # _renamed() wrapper needed, unlike every single-leg strategy above: the DataFrame
+        # already carries its own "vwm_momentum_percentile"/"vwm_volume_percentile" column
+        # names, and deployment/paper_trading_engine.py's df.join() accepts a DataFrame
+        # directly (same extra_columns_by_symbol contract as the backtest engine).
+        compute_extra_columns_fn=lambda data: __import__(
+            "swing_research.cross_sectional", fromlist=["compute_volume_weighted_momentum_percentile_ranks"]
+        ).compute_volume_weighted_momentum_percentile_ranks(data),
+    ),
 ]
 
 
@@ -662,5 +677,14 @@ RESEARCH_EXPERIMENT_SPECS = [
         runner_getter=lambda: __import__(
             "swing_research.research_director", fromlist=["run_nifty_alpha_low_volatility_30_experiment"]
         ).run_nifty_alpha_low_volatility_30_experiment,
+    ),
+    ResearchExperimentSpec(
+        strategy_key="volume_weighted_momentum_india",
+        variant_description=("Volume-Weighted Momentum / Maheshwari & Dhankar 2017 (J=6mo momentum top-decile "
+                             "percentile AND 126-day-average-Volume bottom-tercile percentile joint screen, "
+                             "63-trading-day single-vintage hold, long-only, no percentile-based early exit)"),
+        runner_getter=lambda: __import__(
+            "swing_research.research_director", fromlist=["run_volume_weighted_momentum_india_experiment"]
+        ).run_volume_weighted_momentum_india_experiment,
     ),
 ]
