@@ -142,6 +142,95 @@ def compute_momentum_percentile_ranks(data: dict) -> dict:
     return {symbol: pct_ranks[symbol] for symbol in pct_ranks.columns}
 
 
+VOLUME_WEIGHTED_MOMENTUM_FORMATION_DAYS = 126  # reuses MOMENTUM_FORMATION_DAYS's own J=6-month
+                                                 # window for BOTH legs below, so the momentum and
+                                                 # volume scores look at the identical lookback.
+VOLUME_WEIGHTED_MOMENTUM_LOW_VOLUME_PERCENTILE_THRESHOLD = 30.0  # bottom tercile, not decile --
+                                                 # see strategies/volume_weighted_momentum_india.py's
+                                                 # module docstring for why a joint top-decile-
+                                                 # momentum AND bottom-decile-volume screen would be
+                                                 # too restrictive for this candidate's own expected
+                                                 # "Moderate" trade frequency.
+
+
+def compute_volume_weighted_momentum_percentile_ranks(data: dict) -> dict:
+    """
+    Maheshwari & Dhankar (2017) -- volume-conditioned momentum/contrarian
+    portfolios (research_roadmap.py key="volume_weighted_momentum_india").
+    DISCLOSED OPERATIONALIZATION: the paper's own precise volume-weighting
+    formula was not independently re-verified beyond its existence and
+    abstract-level description (see that CandidateProfile's own
+    known_weaknesses). This reuses the well-established Lee & Swaminathan
+    (2000) "momentum life cycle" finding -- LOW-TRADING-VOLUME past
+    winners show the most persistent price continuation -- as the
+    concrete, disclosed substitute: trading volume is used as a SCREEN
+    alongside the past-return formation score, exactly as the candidate
+    profile's own mechanism field describes ("volume as a screen... input
+    alongside past return"), rather than blended into one combined score.
+    Contrast with compute_nifty_alpha_low_volatility_30_percentile_ranks()'s
+    single averaged score -- that methodology standardizes two factors
+    into one number; this strategy's own mechanism is a two-legged joint
+    screen, so both legs are returned as separate percentile columns and
+    the STRATEGY itself (not this function) applies the joint condition.
+
+    data: {symbol: DataFrame of daily OHLCV bars}.
+
+    Momentum leg: reuses compute_momentum_score() UNCHANGED -- the same
+    126-trading-day/J=6-month formation-period return already used by
+    Cross-Sectional Momentum (this program's own existing price-only
+    momentum candidate). This strategy's distinctiveness is the volume
+    SCREEN layered on top, not a different momentum formula.
+
+    Volume leg: a stock's own trailing VOLUME_WEIGHTED_MOMENTUM_FORMATION_DAYS
+    average traded Volume, percentile-ranked cross-sectionally -- a raw
+    volume LEVEL comparison, not a shock-relative-to-self ratio (unlike
+    compute_volume_shock_score(), which measures a TEMPORARY spike in a
+    stock's OWN volume for a different paper's different mechanism; this
+    measures which stocks are persistently high/low-volume names relative
+    to the rest of the universe, matching the volume-momentum literature's
+    own cross-sectional turnover-sort story). DISCLOSED SIMPLIFICATION:
+    the published literature's own volume measure is typically share
+    TURNOVER (volume / shares outstanding); this candidate's own
+    data_requirements (research_roadmap.py) list only daily_ohlcv_history,
+    with no shares-outstanding series, so raw average volume is used as
+    the cross-sectional proxy instead -- a reasonable substitute for
+    ranking RELATIVE volume levels within one universe snapshot, though
+    not identical to a true turnover sort across stocks of very different
+    float sizes.
+
+    Returns {symbol: pd.DataFrame} -- NOT pd.Series, unlike every other
+    function in this module -- with columns "vwm_momentum_percentile" and
+    "vwm_volume_percentile" (both 0-100), NaN wherever either leg's own
+    126-day rolling window is not yet full. Two columns because the
+    strategy needs BOTH percentiles simultaneously to apply its joint
+    screen -- swing_research.backtesting_engine.simulate_portfolio()'s own
+    extra_columns_by_symbol docstring explicitly allows a DataFrame value
+    (joined via df.join()), not just a Series, for exactly this case.
+    """
+    momentum_scores = {}
+    volume_scores = {}
+    for symbol, df in data.items():
+        if df is None or df.empty:
+            continue
+        sorted_df = df.sort_index()
+        momentum_scores[symbol] = compute_momentum_score(sorted_df)
+        volume_scores[symbol] = sorted_df["Volume"].rolling(VOLUME_WEIGHTED_MOMENTUM_FORMATION_DAYS).mean()
+
+    if not momentum_scores:
+        return {}
+
+    momentum_pct = _percentile_rank_rows(pd.DataFrame(momentum_scores))
+    volume_pct = _percentile_rank_rows(pd.DataFrame(volume_scores))
+
+    return {
+        symbol: pd.DataFrame({
+            "vwm_momentum_percentile": momentum_pct[symbol],
+            "vwm_volume_percentile": volume_pct[symbol],
+        })
+        for symbol in momentum_pct.columns
+    }
+
+
 SHORT_TERM_REVERSAL_FORMATION_DAYS = 21  # 1 month -- Jegadeesh (1990)'s headline lag
 
 

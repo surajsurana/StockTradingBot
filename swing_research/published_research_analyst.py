@@ -3088,3 +3088,86 @@ DAY_OF_WEEK = PublishedStrategy(
         "candidate's own very-small-expected-edge framing."
     ),
 )
+
+
+VOLUME_WEIGHTED_MOMENTUM_INDIA = PublishedStrategy(
+    name="Volume-Weighted Momentum (India)",
+    source_citation=(
+        "Maheshwari, S. and Dhankar, R.S. (2017), \"Profitability of Volume-based Momentum and "
+        "Contrarian Strategies in the Indian Stock Market,\" published in a peer-reviewed journal "
+        "(SAGE) -- verified real via WebSearch 2026-08-15."
+    ),
+    mechanism=(
+        "Forms momentum/contrarian portfolios using TRADING VOLUME as a screen or weighting input "
+        "alongside past return, rather than a pure price-return formation score -- a genuinely "
+        "distinct signal CONSTRUCTION from every price-only momentum/reversal candidate already "
+        "tested in this program (Cross-Sectional Momentum, Short-Term Reversal, Industry "
+        "Momentum), even though the broad economic story (continuation/reversal) is related."
+    ),
+    rules=(
+        "The candidate profile's own mechanism field describes volume as a screen or weighting "
+        "input alongside a past-return formation score; the paper's own precise construction was "
+        "not independently re-verified beyond its existence and abstract-level description. "
+        "Direction: long-short in the original. Typical holding period: not independently "
+        "re-confirmed, assumed comparable to other Indian momentum studies (months, not years; "
+        "holding_days_min=30, holding_days_max=180 in research_roadmap.py). Expected trade "
+        "frequency: Moderate."
+    ),
+    variant_chosen=(
+        "Lee & Swaminathan (2000)'s \"momentum life cycle\" finding -- low-trading-volume past "
+        "winners show the most persistent continuation -- used as the concrete, disclosed "
+        "substitute for the paper's own unreproduced volume-weighting formula: trading volume as "
+        "a SCREEN (bottom tercile) alongside a J=6-month momentum formation score (top decile), "
+        "rather than a single blended score. Single-vintage, 63-trading-day (~3 month) holding "
+        "period -- the midpoint of the candidate profile's own disclosed 30-180 calendar-day "
+        "range, since the paper's own precise holding period was not independently confirmed. See "
+        "swing_research/strategies/volume_weighted_momentum_india.py's module docstring for the "
+        "full numbered assumption list."
+    ),
+    scope_reductions=(
+        "LONG ONLY (approved, disclosed, same reason as every prior strategy -- no NSE SLB "
+        "infrastructure for a genuine multi-month short), matching the candidate profile's own "
+        "disclosed direction reduction. VOLUME MEASURE is raw average traded Volume (not true "
+        "share turnover = volume/shares outstanding) -- this candidate's own data_requirements "
+        "list only daily_ohlcv_history, with no shares-outstanding series. SINGLE-VINTAGE HOLDING "
+        "with an 8% protective stop-loss and 1% risk-per-unit sizing, NOT PART OF THE ORIGINAL "
+        "METHODOLOGY AT ALL -- the source paper is a factor-return study with no position-level "
+        "risk management whatsoever, same disclosed pattern as every other strategy in this "
+        "program. NO percentile-based early exit -- only the time-stop or the synthetic stop, "
+        "same discipline established for every prior cross-sectional strategy."
+    ),
+    distinctiveness=(
+        "First strategy in this program conditioning a momentum signal on a SECOND, independent "
+        "cross-sectional leg (volume LEVEL, not a shock-relative-to-self ratio like High-Volume "
+        "Return Premium's own volume_shock_percentile, and not blended into one combined score "
+        "like Nifty Alpha Low-Volatility 30's averaged percentile) -- a genuine two-legged JOINT "
+        "SCREEN, reusing compute_momentum_score() unchanged for the momentum leg and a new "
+        "trailing-average-Volume cross-sectional rank for the volume leg (see "
+        "swing_research/cross_sectional.py's compute_volume_weighted_momentum_percentile_ranks()). "
+        "Still broadly in the momentum/reversal family by mechanism, so meaningful (if not "
+        "complete) tag overlap with Cross-Sectional Momentum / Short-Term Reversal / Industry "
+        "Momentum, per the candidate profile's own disclosed known_weaknesses."
+    ),
+    assumptions_impact=(
+        "Long-only: DIRECTIONALLY UNKNOWN, standard. "
+        "Volume-weighting substitute (Lee & Swaminathan's low-volume-winner-continuation finding, "
+        "in place of the paper's own unreproduced formula): MODERATE-to-MATERIAL, DIRECTIONALLY "
+        "UNKNOWN -- the single biggest assumption in this implementation, since the paper's own "
+        "precise mechanism was not available here. "
+        "Raw average Volume as the volume-level proxy (vs. true share turnover): MINOR-to-"
+        "MODERATE -- a reasonable within-universe ranking proxy, not identical to a turnover sort "
+        "across stocks of very different float sizes. "
+        "J=6-month momentum formation (reused unchanged from Cross-Sectional Momentum): MINOR, a "
+        "direct reuse of an already-approved convention in this program. "
+        "Joint screen thresholds (momentum top decile AND volume bottom TERCILE, not decile): "
+        "MODERATE, DIRECTIONALLY UNKNOWN -- a stricter or looser volume cutoff would plausibly "
+        "change both trade frequency and which names qualify; the tercile choice is this "
+        "program's own disclosed compromise to avoid an overly restrictive double-decile "
+        "intersection. "
+        "63-trading-day single-vintage holding period (midpoint of the profile's own disclosed "
+        "30-180 calendar-day range): MODERATE, DIRECTIONALLY UNKNOWN -- not an independently-"
+        "reproduced holding period from the source paper. "
+        "Protective stop-loss (8%) and position sizing (1% risk/unit): MINOR by themselves, but "
+        "structurally significant in that NEITHER exists in the source paper at all."
+    ),
+)
