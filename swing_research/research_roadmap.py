@@ -2963,6 +2963,292 @@ CANDIDATES = [
         research_value_score=6, data_availability_score=10, implementation_feasibility_score=8,
         horizon_lane="crypto", market="Global",
     ),
+
+    # =================================================================================
+    # Monthly discovery pass (2026-12-02). Per-lane counts recomputed directly from this file before
+    # searching (not trusted from any stale comment above): india 11 researchable/20 blocked (31
+    # total), crypto 5 researchable/2 blocked (7 total), us 8 researchable/1 blocked (9 total) --
+    # crypto and US remain the two thin lanes, so this pass is weighted toward them, same direction
+    # as every prior monthly pass.
+    #
+    # NOTE on open, unmerged work: a prior discovery PR (branch discovery/2026-11-2, opened
+    # 2026-11-02) proposes 'us_amihud_illiquidity', 'us_idiosyncratic_volatility',
+    # 'crypto_network_onchain_activity' and 'crypto_day_of_week_effect' but had not been merged as of
+    # this run, so none of the four appear in this file yet. All four were deliberately avoided below
+    # -- this pass does not re-propose any of them, and does not assume they will or won't be merged.
+    #
+    # Two picks are brand-new factor families sourced on their OWN native evidence rather than
+    # cross-market ports of an already-tested mechanism (true ports, per the registry check below,
+    # are largely exhausted for now): size (Banz 1981) for the US lane, and price delay (Hou-Moskowitz
+    # 2005, applied to crypto by two crypto-specific papers) for the crypto lane. The third,
+    # 'us_pead', IS the same mechanism as this program's own India 'pead' entry, but that entry has no
+    # verdict at all (DEFERRED pre-backtest, see swing_research/strategy_library/pead.md) -- so it is
+    # catalogued here honestly as a data-blocked candidate, not framed as a port of a tested result.
+    #
+    # Cross-market-port bookkeeping checked before writing these: deployment/state/strategy_registry.json
+    # was read in full (34 entries). Every India-equity strategy with a PASS verdict already has a
+    # US-lane CandidateProfile sibling above (short_term_reversal, max_effect, turn_of_month,
+    # overnight_return_anomaly, high_volume_return_premium, earnings_announcement_premium,
+    # downside_beta) or is REJECT/ARCHIVED with no standing reason to re-port (turtle_system2,
+    # ma_crossover, mean_reversion, fifty_two_week_high_momentum, ma_pullback, volume_backed_breakout,
+    # turnover_liquidity, nifty_low_volatility_30, betting_against_beta -- each of these REJECTs' tags
+    # are also already covered in the US lane by an existing candidate: trend_following/momentum_cross_
+    # sectional via the Minervini/Cross-Sectional-Momentum US ports, reversal_short_horizon via the
+    # Short-Term-Reversal US port, risk_based via the Downside-Beta US port, liquidity via the pending
+    # (unmerged) us_amihud_illiquidity -- so re-porting any of them would add no new tag). All four
+    # registered crypto PASS strategies (crypto_trend_timing, crypto_tsmom, crypto_trend_timing_weekly/
+    # _daily) are trend-following, already covered in the US lane by the same two momentum/trend ports
+    # above -- no new US-lane port available from crypto either. This confirms true cross-market ports
+    # are genuinely exhausted for this run, which is why this pass instead sources two candidates on
+    # their own native evidence (see above) plus one honest, data-blocked same-mechanism entry.
+    # =================================================================================
+    CandidateProfile(
+        key="us_pead",
+        name="Post-Earnings-Announcement Drift (PEAD) (US)",
+        authors="Bernard, V.L. and Thomas, J.K.",
+        publication="\"Post-Earnings-Announcement Drift: Delayed Price Response or Risk Premium?\", "
+                     "Journal of Accounting Research, Vol. 27, Supplement (1989); \"Evidence That Stock "
+                     "Prices Do Not Fully Reflect The Implications Of Current Earnings For Future "
+                     "Earnings\", Journal of Accounting and Economics, Vol. 13, No. 4 (1990) -- the exact "
+                     "citations already recorded for this program's own India entry (pead, "
+                     "strategy_registry.json, NOT_YET_EVALUATED/DEFERRED, see swing_research/"
+                     "strategy_library/pead.md), reused verbatim; the Standardized Unexpected Earnings "
+                     "(SUE) construction used throughout this literature is Foster, G., Olsen, C. and "
+                     "Shevlin, T. (1984), \"Earnings Releases, Anomalies, and the Behavior of Security "
+                     "Returns,\" The Accounting Review, Vol. 59, No. 4. Both Bernard & Thomas papers' "
+                     "samples are US (CRSP/Compustat) -- this is the mechanism's own originating market, "
+                     "not a transplant, unlike the India entry.",
+        year=1989,
+        asset_class="Single-stock equities (US, S&P 500 universe), cross-sectional",
+        direction="Long-only top SUE decile (largest positive standardized earnings surprise) -- the same "
+                  "disclosed long-only reduction already applied to the India entry.",
+        factor_family="Earnings surprise drift (SUE)",
+        factor_tags={"earnings_drift"},
+        mechanism="SUE = (actual EPS - analyst-expected EPS) / standard deviation of that surprise over "
+                  "the trailing eight quarters; stocks are sorted into SUE deciles immediately after each "
+                  "earnings announcement, and returns continue drifting in the direction of the surprise "
+                  "for weeks afterward, as if the market under-reacts to the news and only prices in its "
+                  "full implication gradually. Mechanically distinct from this lane's existing "
+                  "'us_earnings_announcement_premium' (Frazzini & Lamont / Barber et al.): that candidate "
+                  "sorts on predictable PRE-announcement attention/volume and holds BEFORE the event, with "
+                  "no reference to the surprise's sign or size; this candidate sorts AFTER the event, "
+                  "purely on how large and in which direction the surprise was. No existing CandidateProfile "
+                  "or registered strategy in the US lane keys on realized earnings-surprise magnitude at "
+                  "all. Identical mechanism to this program's own India entry 'pead' (strategy_registry.json, "
+                  "NOT_YET_EVALUATED, deployment_status RESEARCH) -- but that entry has never been "
+                  "backtested at all (deferred pre-evaluation for lack of data, see below), so unlike this "
+                  "lane's other cross-market ports there is no India verdict to carry over even as context.",
+        typical_holding_period="60 trading days (~3 calendar months) following the earnings announcement -- "
+                                "the standard post-event drift window used throughout the SUE literature, "
+                                "the same specification the India entry would use if it were ever "
+                                "implemented.",
+        holding_days_min=60, holding_days_max=90,
+        expected_trade_frequency="Moderate, clustered into the four quarterly earnings seasons.",
+        data_requirements=["daily_ohlcv_history", "analyst_estimates_history", "point_in_time_fundamentals_history"],
+        known_strengths="One of the most heavily replicated, longest-standing anomalies in the entire "
+                        "asset-pricing literature -- an enormous, decades-deep record across markets and "
+                        "periods, among the strongest evidentiary bars of any candidate on this roadmap. "
+                        "The US sample is this mechanism's own ORIGINATING evidence base (Bernard & "
+                        "Thomas's own data is CRSP/Compustat), unlike the India entry, which would already "
+                        "be once removed from the paper's native market if it were ever implemented.",
+        known_weaknesses="Blocked on data, and for the SAME reason already investigated and documented for "
+                         "the India entry (swing_research/strategy_library/pead.md, 2026-08-05): a reliable "
+                         "SUE measure needs roughly 8-10 years of point-in-time (as-then-reported, not "
+                         "restated) quarterly earnings AND consensus-estimate history per symbol, and this "
+                         "program's only integrated data source, yfinance, caps both out at 4-5 trailing "
+                         "quarters -- confirmed live against real NSE symbols (RELIANCE.NS, TCS.NS) in that "
+                         "investigation. That finding was about the yfinance API's own method behavior "
+                         "(quarterly_income_stmt, earnings_history, quarterly_financials), not about NSE "
+                         "specifically, so there is no particular reason to expect the same calls against a "
+                         "bare US ticker return materially deeper point-in-time history -- but this has NOT "
+                         "been independently re-confirmed against a US symbol: no outbound path to Yahoo "
+                         "Finance's API was available during this discovery pass to re-test it directly "
+                         "(confirmed: a live yfinance call during this run failed at the network layer, "
+                         "before even reaching the data-depth question). Filed here as BLOCKED on the "
+                         "existing, already-confirmed platform-wide limitation rather than left unverified "
+                         "either way. Also mechanically adjacent to this lane's existing "
+                         "'us_earnings_announcement_premium' (shares the literal 'earnings_drift' tag) -- a "
+                         "genuinely different signal (surprise magnitude vs. pre-event attention), but the "
+                         "two would eventually need evaluating as a pair, not purely independently, once "
+                         "(if) the data gap ever closes.",
+        academic_replication_quality="Among the most extensively and repeatedly replicated anomalies in "
+                                      "finance, across decades, markets and sub-periods -- few candidates on "
+                                      "this entire roadmap have a deeper replication record.",
+        evidence_sufficiency_note="Overwhelmingly sufficient on evidentiary grounds alone; the only open "
+                                   "question is data, not whether the finding is real. Worth cataloguing now "
+                                   "so a future SUE-capable data vendor decision (the same revisit condition "
+                                   "already flagged for the India entry) is known to unlock a US candidate "
+                                   "too, not only an India one.",
+        academic_evidence_score=9, expected_robustness_score=6, operational_simplicity_score=3,
+        research_value_score=7, data_availability_score=0, implementation_feasibility_score=0,
+        horizon_lane="swing", market="US",
+    ),
+    CandidateProfile(
+        key="us_size_premium_banz",
+        name="Size Premium / Small-Cap Effect (US)",
+        authors="Banz, R.W.; Fama, E.F. and French, K.R.",
+        publication="Banz, R.W. (1981), \"The Relationship Between Return and Market Value of Common "
+                     "Stocks,\" Journal of Financial Economics, Vol. 9, No. 1, 3-18; Fama, E.F. and "
+                     "French, K.R. (1992), \"The Cross-Section of Expected Stock Returns,\" The Journal of "
+                     "Finance, Vol. 47, No. 2 -- the same citation already recorded for this program's "
+                     "India candidate ('size_premium_banz', CANDIDATES, not yet researched, verified real "
+                     "via WebSearch 2026-09-22); both papers' samples are US (CRSP) -- this is the "
+                     "factor's own originating evidence, not a transplant.",
+        year=1981,
+        asset_class="Single-stock equities (US, S&P 500 universe), cross-sectional",
+        direction="Long-only bottom-decile (smallest market cap) -- the same disclosed reduction from the "
+                  "original long-short construction already applied to the India candidate.",
+        factor_family="Size (small-cap premium)",
+        factor_tags={"size"},
+        mechanism="Identical construction to this roadmap's own India candidate 'size_premium_banz': "
+                  "smaller-market-cap firms earn systematically higher risk-adjusted returns than larger "
+                  "firms, a premium plain CAPM beta does not explain, later formalized as the SMB factor "
+                  "in Fama-French (1992/1993). A genuinely new factor family for the US lane specifically -- "
+                  "no existing US-lane CandidateProfile or registered strategy carries a 'size' tag today. "
+                  "Note this is NOT a code-reuse cross-market port the way the US lane's other seven ports "
+                  "above are: the India candidate has never been implemented in ANY lane (no verdict, no "
+                  "Strategy subclass exists for it anywhere), so this is the same well-known factor "
+                  "proposed directly for the US lane on its own, stronger, native evidence, not a reuse of "
+                  "already-built India code.",
+        typical_holding_period="Annual rebalance -- the standard academic cadence (Fama-French rebalance "
+                                "their size portfolios every June), identical to the India candidate's own "
+                                "specification.",
+        holding_days_min=330, holding_days_max=395,
+        expected_trade_frequency="Low",
+        data_requirements=["daily_ohlcv_history", "shares_outstanding_snapshot"],
+        known_strengths="One of the three foundational anomalies (alongside value and momentum) that "
+                        "originally undermined pure CAPM -- an enormous, decades-deep replication record, "
+                        "and unlike the India candidate, this is the factor's own native US evidence base. "
+                        "Fully implementable today from data already fetched for the frozen S&P 500 "
+                        "universe (swing_research/universe_us.py) plus the same shares-outstanding snapshot "
+                        "field (yfinance .info's sharesOutstanding) already confirmed present and already "
+                        "relied on by this exact mechanism's India specification.",
+        known_weaknesses="The frozen S&P 500 universe this program's US lane trades (swing_research/"
+                         "universe_us.py) is, by construction, close to the worst possible universe to test "
+                         "a size effect in: it is large-cap only, and the size premium -- both in the "
+                         "original 1981 finding and in the large modern literature on its decay -- is "
+                         "concentrated almost entirely in the smallest, most micro-cap names, with little to "
+                         "no measurable effect once a universe is restricted to S&P 500 constituents. This "
+                         "is a sharper version of the same universe-mismatch concern already disclosed for "
+                         "this lane's Short-Term Reversal and MAX Effect ports, and arguably the most severe "
+                         "case of it on this whole roadmap: the honest prior is closer to 'no detectable "
+                         "premium at all on this universe' than to 'a weaker version of the 1981 result.' As "
+                         "with the India candidate, this also needs today's shares-outstanding SNAPSHOT "
+                         "applied across historical formation dates (no historical shares-outstanding time "
+                         "series exists on this platform) -- mild for stable large caps, at least a natural "
+                         "fit for this universe, but still a disclosed approximation. Also carries the same "
+                         "post-discovery decay/reversal ambiguity already noted for the India candidate -- "
+                         "whether a clean size premium still exists anywhere is itself a contested question "
+                         "in the modern literature, not just a question of this universe.",
+        academic_replication_quality="Extremely well-replicated globally over more than four decades, with "
+                                      "real, well-documented ambiguity about whether the premium has decayed "
+                                      "or reversed since discovery, and -- specific to this universe -- a "
+                                      "large separate literature finding the effect concentrated outside the "
+                                      "large-cap segment this program's US lane is confined to.",
+        evidence_sufficiency_note="Sufficient on its own foundational standing, but the honest expectation "
+                                   "going in should be a likely null result on this specific universe, not a "
+                                   "weaker replication of the 1981 finding -- valuable precisely as a cheap, "
+                                   "well-sourced way of confirming (or being surprised by) that expectation "
+                                   "on this platform's own data, rather than as a high-conviction candidate.",
+        academic_evidence_score=9, expected_robustness_score=2, operational_simplicity_score=8,
+        research_value_score=5, data_availability_score=8, implementation_feasibility_score=7,
+        horizon_lane="swing", market="US",
+    ),
+    CandidateProfile(
+        key="crypto_price_delay_factor",
+        name="Price Delay Factor (Cryptocurrency)",
+        authors="Köchling, G., Müller, J. and Posch, P.; Abou Tanos, Y. and Meharzi, O.",
+        publication="Köchling, G., Müller, J. and Posch, P. (2019), \"Price delay and market frictions in "
+                     "cryptocurrency markets,\" Economics Letters, Vol. 174, 39-41 (DOI 10.1016/"
+                     "j.econlet.2018.10.025); Abou Tanos, Y. and Meharzi, O. (2024), \"Price delay and "
+                     "herding: evidence from the cryptocurrency market,\" Review of Behavioral Finance, "
+                     "Vol. 16, No. 6, 1114-1130 (DOI 10.1108/RBF-04-2024-0094) -- both verified real via "
+                     "WebSearch 2026-12-02 (confirmed authors, journals, volume/pages/DOI and years), not "
+                     "from memory. Both explicitly build on the same price-delay measure already "
+                     "catalogued on this roadmap for the US lane (us_price_delay_factor): Hou, K. and "
+                     "Moskowitz, T.J. (2005), \"Market Frictions, Price Delay, and the Cross-Section of "
+                     "Expected Returns,\" The Review of Financial Studies, Vol. 18, No. 3.",
+        year=2019,
+        asset_class="Cryptocurrencies, cross-sectional",
+        direction="Long-only top group (highest price delay) -- the side both crypto-specific papers find "
+                  "associated with the anomaly, mirroring the US candidate's own long-only reduction from "
+                  "Hou-Moskowitz's long-short construction.",
+        factor_family="Price delay / information-diffusion speed (crypto-specific)",
+        factor_tags={"price_delay", "crypto_factor"},
+        mechanism="Applies the same Hou-Moskowitz (2005) price-delay construction already catalogued for "
+                  "this roadmap's US lane -- regressing each asset's own returns on contemporaneous AND "
+                  "lagged market-index returns, with 'delay' the share of explanatory power coming only "
+                  "from the lagged terms -- to cryptocurrencies specifically. Köchling, Müller & Posch "
+                  "measure delay across 75 cryptocurrencies and find it strongly, negatively correlated "
+                  "with liquidity, and find the average delay across their sample fell significantly over "
+                  "their 2015-2018 window as the market matured. Abou Tanos & Meharzi corroborate the same "
+                  "delay measure on a separate, more recent (including COVID-era) sample and find coins "
+                  "with higher price delay attract measurably more investor herding -- a related but "
+                  "distinct downstream consequence of the same underlying slow-diffusion mechanism. A "
+                  "genuinely new factor family for this program's crypto lane: no existing crypto "
+                  "CandidateProfile or registered strategy measures a lag-structure/information-diffusion-"
+                  "speed signal of any kind -- every existing crypto entry on this roadmap is a "
+                  "price-direction, volatility, liquidity, carry, or lottery-demand measure, not an "
+                  "information-speed measure.",
+        typical_holding_period="Neither crypto-specific source paper itself specifies a trading-portfolio "
+                                "holding period -- both measure delay as a market-efficiency/herding-"
+                                "propensity statistic, not as a backtested strategy. The only concrete "
+                                "portfolio specification on this roadmap for this exact measure is the US "
+                                "candidate's own inherited Hou-Moskowitz monthly rebalance, reused here as "
+                                "the natural starting point pending independent confirmation it is the right "
+                                "horizon for crypto specifically.",
+        holding_days_min=25, holding_days_max=35,
+        expected_trade_frequency="Moderate to high -- monthly full-book rotation, inherited from the same "
+                                  "Hou-Moskowitz specification as the US candidate.",
+        data_requirements=["daily_ohlcv_history"],
+        known_strengths="Fully implementable today from data already fetched for the crypto lane (daily "
+                        "OHLCV via data/fetch_crypto.py) plus a market-index composite buildable from this "
+                        "platform's own CRYPTO_UNIVERSE (the same approach already proposed, not yet built, "
+                        "for the US candidate) -- no new data source needed, unlike this lane's existing "
+                        "on-chain or funding-rate candidates. Two independent, real, peer-reviewed sources "
+                        "(Economics Letters and Review of Behavioral Finance, five years apart, overlapping "
+                        "but not identical samples) corroborate the same underlying delay measure and its "
+                        "liquidity correlation -- a genuine, if young, replication, and crypto-NATIVE "
+                        "evidence rather than an equity-market analogy: unlike several ports on this "
+                        "roadmap, this candidate's sourcing does not depend at all on whether an "
+                        "equity-market finding transfers to crypto.",
+        known_weaknesses="Köchling et al.'s own central finding is a real double-edged sword for this "
+                         "candidate: average price delay in their sample fell SIGNIFICANTLY over just their "
+                         "three-year 2015-2018 window as the market matured and liquidity improved -- and "
+                         "crypto market structure (derivatives, market-making, exchange liquidity) has "
+                         "continued to professionalize sharply in the years since. The honest expectation is "
+                         "that whatever delay-based premium existed in that sample has partially or "
+                         "substantially decayed by now -- a more severe and more directly-evidenced version "
+                         "of the post-discovery-decay caveat already attached to several candidates on this "
+                         "roadmap, since the decay here is the SOURCE paper's own headline finding, not a "
+                         "generic 'anomalies decay' hedge. Neither source paper specifies or backtests a "
+                         "trading strategy at all (both are market-microstructure/behavioural-finance "
+                         "studies of delay as a descriptive statistic), so the monthly-rebalance portfolio "
+                         "construction above is inherited wholesale from the US candidate's own "
+                         "Hou-Moskowitz lineage, not independently validated for crypto -- a real "
+                         "translation risk on top of the decay concern. Needs the same rolling "
+                         "multi-period regression machinery already flagged as a real engineering lift for "
+                         "the US candidate (this program has no existing rolling-regression-with-lagged-"
+                         "terms infrastructure for any lane), plus a market-index composite this platform "
+                         "has not yet built for crypto specifically. Also mechanically adjacent to this "
+                         "lane's existing 'crypto_illiquidity_premium' (Köchling et al.'s own finding ties "
+                         "delay directly to liquidity) -- a genuinely distinct measure, but one a future "
+                         "implementation should check for a redundant signal against, not assume is "
+                         "orthogonal.",
+        academic_replication_quality="A real but young replication: two independent studies, five years "
+                                      "apart, on a measure introduced to crypto only in 2019 -- meaningfully "
+                                      "less deep than this roadmap's most foundational candidates, but a "
+                                      "genuine corroboration rather than a single isolated finding, and "
+                                      "notably crypto-native rather than borrowed.",
+        evidence_sufficiency_note="Sufficient to catalogue and test given two real, peer-reviewed, "
+                                   "crypto-specific sources and full data availability, but the source "
+                                   "literature's own documented decay trend means the honest prior is a weak "
+                                   "or absent premium on today's more mature market, not a clean replication "
+                                   "of the 2015-2018 sample's finding.",
+        academic_evidence_score=6, expected_robustness_score=3, operational_simplicity_score=4,
+        research_value_score=7, data_availability_score=10, implementation_feasibility_score=6,
+        horizon_lane="crypto", market="Global",
+    ),
 ]
 
 
