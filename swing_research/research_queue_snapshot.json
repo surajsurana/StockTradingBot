@@ -1,11 +1,3 @@
 {
-  "current": {
-    "key": "volume_weighted_momentum_india",
-    "name": "Volume-Based Momentum and Contrarian Strategies (Maheshwari & Dhankar 2017)",
-    "mode": "backtest",
-    "in_progress": true,
-    "stale": false,
-    "claimed_days_ago": 0.7500098072106481,
-    "horizon_lane": "swing"
-  }
+  "current": null
 }
