@@ -86,6 +86,17 @@ class TestPriceDelayScore(unittest.TestCase):
         market, stock = _market_and_stock(n_weeks=PRICE_DELAY_LOOKBACK_WEEKS - 10, seed=1)
         self.assertTrue(compute_price_delay_score(stock, market["Close"]).isna().all())
 
+    def test_a_stock_listed_days_ago_is_all_nan_not_a_crash(self):
+        """One fresh listing among 503 used to raise in column_stack and kill the whole backtest."""
+        market, stock = _market_and_stock(seed=1)
+        for days in (1, 3, 6, 12):
+            fresh = stock.iloc[-days:]
+            delay = compute_price_delay_score(fresh, market["Close"])
+            self.assertEqual(len(delay), days)
+            self.assertTrue(delay.isna().all())
+        ranks = compute_price_delay_percentile_ranks({"OLD": stock, "NEW": stock.iloc[-3:]}, market["Close"])
+        self.assertIn("OLD", ranks)
+
     def test_delay_is_clipped_to_unit_interval(self):
         market, stock = _market_and_stock(lag_fraction=1.0, seed=5)
         delay = compute_price_delay_score(stock, market["Close"]).dropna()

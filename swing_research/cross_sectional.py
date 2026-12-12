@@ -1126,6 +1126,13 @@ def compute_price_delay_score(price_history: pd.DataFrame, market_close: pd.Seri
     idx = r_i.index.intersection(r_m.index)
     r_i, r_m = r_i.loc[idx].to_numpy(dtype=float), r_m.loc[idx].to_numpy(dtype=float)
 
+    # TOO SHORT TO ESTIMATE: all NaN, decided BEFORE building the lagged columns. With fewer weekly
+    # returns than num_lags, r_m[:-lag] is shorter than its NaN padding and column_stack raised --
+    # one newly listed S&P 500 name (a week or two of history) crashed the whole US backtest every
+    # night from 2026-11-27 to 12-12, so the US lane never moved on.
+    if len(idx) - num_lags < lookback_weeks:
+        return pd.Series(np.nan, index=stock_close.index)
+
     # Contemporaneous + lagged regressors; a row needs num_lags prior weeks of market return, so
     # the first num_lags rows (which would need a lag before the series starts) are dropped.
     cols = [np.ones(len(idx)), r_m]
