@@ -366,6 +366,17 @@ PAPER_TRADING_STRATEGY_SPECS = [
             "swing_research.cross_sectional", fromlist=["compute_volume_weighted_momentum_percentile_ranks"]
         ).compute_volume_weighted_momentum_percentile_ranks(data),
     ),
+    PaperTradingStrategySpec(
+        strategy_key="liquidity_sweep_order_block_india",
+        display_name="Liquidity Sweep + Order Block (Smart Money Concepts)",
+        strategy_factory=lambda: __import__(
+            "swing_research.strategies.liquidity_sweep_order_block_india",
+            fromlist=["LiquiditySweepOrderBlockIndiaStrategy"]
+        ).LiquiditySweepOrderBlockIndiaStrategy(),
+        compute_extra_columns_fn=lambda data: _renamed(__import__(
+            "swing_research.cross_sectional", fromlist=["compute_liquidity_sweep_order_block_percentile_ranks"]
+        ).compute_liquidity_sweep_order_block_percentile_ranks(data), "lsob_return_percentile"),
+    ),
 ]
 
 
@@ -686,5 +697,16 @@ RESEARCH_EXPERIMENT_SPECS = [
         runner_getter=lambda: __import__(
             "swing_research.research_director", fromlist=["run_volume_weighted_momentum_india_experiment"]
         ).run_volume_weighted_momentum_india_experiment,
+    ),
+    ResearchExperimentSpec(
+        strategy_key="liquidity_sweep_order_block_india",
+        variant_description=("Liquidity Sweep + Order Block / Smart Money Concepts (practitioner method, top-"
+                             "quintile 20-day-return cross-sectional percentile AND Close above 50-day MA "
+                             "selection, stop-run-and-reclaim liquidity sweep of the prior 20-day low, order-"
+                             "block zone entry within a 5-trading-day window, fixed target/stop, 15-trading-day "
+                             "time stop, long-only)"),
+        runner_getter=lambda: __import__(
+            "swing_research.research_director", fromlist=["run_liquidity_sweep_order_block_india_experiment"]
+        ).run_liquidity_sweep_order_block_india_experiment,
     ),
 ]
