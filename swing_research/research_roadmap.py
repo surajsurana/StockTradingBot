@@ -790,6 +790,46 @@ CANDIDATES = [
         research_value_score=6, data_availability_score=10, implementation_feasibility_score=7,
     ),
     CandidateProfile(
+        key="liquidity_sweep_order_block_india",
+        name="Liquidity Sweep + Order Block (Smart Money Concepts)",
+        authors="Practitioner method (ICT / 'Smart Money Concepts'); requested by Suraj 2026-12-12 from an "
+                "Instagram reel, 'Stock Selection Process with Order Block and Liquidity'",
+        publication="No peer-reviewed source -- a popular discretionary trading method, written down here as "
+                     "exact daily-bar rules so it can be backtested like everything else",
+        year=2026,
+        asset_class="Single-stock Indian equities (the research universe), daily bars",
+        direction="Long only",
+        factor_family="Price action: stop-run reversal inside a strong stock",
+        factor_tags={"price_action", "mean_reversion_short_term", "momentum_cross_sectional"},
+        mechanism="Pick the STRONGEST stocks, then buy where the method says big buyers re-enter. "
+                  "(1) Selection: 20-day return in the top 20% of the universe AND close above the 50-day "
+                  "average. (2) Liquidity sweep: a day whose LOW breaks below the lowest low of the previous "
+                  "20 days (stops below the swing low are taken out) but which CLOSES back above that prior "
+                  "low. (3) Order block: the last down candle (close < open) on or before the sweep day; its "
+                  "high-low range is the zone. (4) Entry: buy at the zone's high if price trades back into the "
+                  "zone within the next 5 trading days (no fill -> no trade). (5) Stop: just below the sweep "
+                  "day's low. (6) Target: the highest high of the previous 20 days (the liquidity above), or "
+                  "2x the risk if that is nearer; time stop after 15 trading days. Every number above is a "
+                  "first guess to be tested, not tuned.",
+        typical_holding_period="Days to about three weeks (target, stop or 15-day time stop)",
+        holding_days_min=2, holding_days_max=21,
+        expected_trade_frequency="Moderate -- needs a strong stock to sweep its 20-day low and reclaim it",
+        data_requirements=["daily_ohlcv_history"],
+        known_strengths="Fully implementable from data already fetched; a genuinely different entry rule "
+                         "(stop-run then reclaim) from every momentum/reversal strategy here; clear stop and "
+                         "target, so risk per trade is defined up front.",
+        known_weaknesses="No academic evidence at all -- the method is discretionary and its practitioners "
+                          "draw order blocks differently, so these rules are one reasonable reading, not THE "
+                          "method; social-media trading content is selected for what looks good; on daily bars "
+                          "it is a coarse version of what is usually traded intraday.",
+        academic_replication_quality="None -- untested practitioner lore. The backtest itself is the evidence.",
+        evidence_sufficiency_note="Researched because Suraj asked for it, not on evidence; judge it strictly on "
+                                   "out-of-sample windows and net of charges like every other candidate.",
+        academic_evidence_score=1, expected_robustness_score=3, operational_simplicity_score=6,
+        research_value_score=6, data_availability_score=10, implementation_feasibility_score=8,
+        notes="Suraj, 2026-12-12: 'the new idea lets do what the instagram reel showed'.",
+    ),
+    CandidateProfile(
         key="nifty_index_inclusion_effect",
         name="Nifty Index Inclusion/Exclusion Effect",
         authors="Multiple (e.g. Selvam, Indhumathi & Lydia 2012; more recent 2010-2024 studies)",
