@@ -3807,7 +3807,7 @@ async function flowLoad(){
   try { d = await (await fetch("/api/market_flow", {cache: "no-store"})).json(); }
   catch(e){ return flowStatus("Could not reach the server."); }
   if(!d.ok){
-    flowStatus(d.loading ? "Fetching today's prices for every stock — about 20 seconds…" : `Prices unavailable: ${d.error || "unknown"}`);
+    flowStatus(d.loading ? "Fetching today's prices and volumes for every stock — this takes 2–3 minutes after a restart, the chart appears by itself…" : `Prices unavailable: ${d.error || "unknown"}`);
     if(d.loading) setTimeout(() => { if(CUR_TAB === "flow") flowLoad(); }, 5000);
     return;
   }
