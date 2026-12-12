@@ -3171,3 +3171,99 @@ VOLUME_WEIGHTED_MOMENTUM_INDIA = PublishedStrategy(
         "structurally significant in that NEITHER exists in the source paper at all."
     ),
 )
+
+
+LIQUIDITY_SWEEP_ORDER_BLOCK_INDIA = PublishedStrategy(
+    name="Liquidity Sweep + Order Block (Smart Money Concepts)",
+    source_citation=(
+        "Practitioner method (ICT / 'Smart Money Concepts'); requested by Suraj 2026-12-12 from an "
+        "Instagram reel, 'Stock Selection Process with Order Block and Liquidity'. No peer-reviewed "
+        "source -- a popular discretionary trading method, written down here as exact daily-bar "
+        "rules so it can be backtested like everything else in this program (research_roadmap.py "
+        "key='liquidity_sweep_order_block_india', academic_evidence_score=1)."
+    ),
+    mechanism=(
+        "A stop-run-then-reclaim entry inside an already-strong stock: pick stocks in the top "
+        "quintile of recent price strength, then wait for a day that takes out the stops resting "
+        "below a recent swing low (a 'liquidity sweep') but closes back above it -- read as a sign "
+        "that larger buyers absorbed the forced selling at that level -- then buy a pullback into "
+        "the 'order block' (the last down candle before that sweep), with a stop just below the "
+        "sweep low and a target at the liquidity resting above the recent range."
+    ),
+    rules=(
+        "(1) Selection: 20-day return in the top 20% of the universe AND Close above the 50-day "
+        "average. (2) Liquidity sweep: a day whose Low breaks below the lowest Low of the previous "
+        "20 days but which CLOSES back above that prior low. (3) Order block: the last down candle "
+        "(Close < Open) on or before the sweep day; its High-Low range is the zone. (4) Entry: buy "
+        "at the zone's High if price trades back into the zone within the next 5 trading days (no "
+        "fill -> no trade). (5) Stop: just below the sweep day's Low. (6) Target: the highest High "
+        "of the previous 20 days, or 2x the risk if that is nearer; time stop after 15 trading "
+        "days. Every number above is the candidate profile's own first guess to be tested, not "
+        "tuned for this backtest."
+    ),
+    variant_chosen=(
+        "The ONLY documented variant -- the candidate profile (research_roadmap.py) gives one "
+        "single, fully-specified reading of the method (not a family of parameter choices the way "
+        "a published paper sometimes offers, e.g. Cross-Sectional Momentum's J/K grid). Implemented "
+        "exactly as specified, with no parameter search."
+    ),
+    scope_reductions=(
+        "LONG ONLY (approved, disclosed, same reason as every prior strategy in this program -- no "
+        "NSE SLB infrastructure for a genuine short). SINGLE-VINTAGE, NO PYRAMIDING (max_units=1) "
+        "-- the profile describes one setup per symbol at a time, not a pyramided position, so no "
+        "reduction was actually needed here (unlike Turtle). PROTECTIVE STOP-LOSS AND POSITION "
+        "SIZING (1% risk per unit) are this program's own standard convention, not an invented "
+        "addition beyond the profile's own documented stop/target/time-stop rules -- see the "
+        "strategy module's own numbered implementation-assumptions list "
+        "(swing_research/strategies/liquidity_sweep_order_block_india.py) for the full, "
+        "numbered account of every reading choice (selection percentile convention, selection "
+        "timing, missing-order-block handling, the stop's 'just below' buffer, the 5-trading-day "
+        "entry window's exact forward-fill construction, the literal zone-high entry fill, the "
+        "'nearer of the two targets' reading, and the time-stop's trading-to-calendar-day "
+        "conversion)."
+    ),
+    distinctiveness=(
+        "The first PRICE-ACTION/pattern strategy in this program that is neither a pure "
+        "cross-sectional decile sort (Cross-Sectional Momentum, Short-Term Reversal, Industry "
+        "Momentum, ...) nor a pure single-symbol breakout/pullback rule (MA Pullback, "
+        "Volume-Backed Breakout) but a genuine HYBRID of the two: a cross-sectional 'strongest "
+        "stocks' quintile screen gating a per-symbol, event-driven stop-run-and-reclaim entry "
+        "trigger with a MULTI-DAY pending zone (price must return to a level set on an earlier day, "
+        "within a bounded window) -- no existing strategy in this program tracks a pending setup "
+        "across several subsequent days the way this one does. Also the first strategy in this "
+        "program sourced from social-media/practitioner content rather than an academic paper or an "
+        "NSE index methodology document, which is exactly why its academic_evidence_score is 1 and "
+        "its own evidence_sufficiency_note says to judge it strictly on the walk-forward/"
+        "out-of-sample numbers like everything else, not on any prior literature (there is none)."
+    ),
+    assumptions_impact=(
+        "Long-only: DIRECTIONALLY UNKNOWN, standard for this program. "
+        "Selection percentile convention (top-quintile 20-day-return cross-sectional percentile "
+        ">=80, restated from the profile's own 'top 20% of the universe'): MINOR, a direct "
+        "restatement. "
+        "Selection checked on the sweep day rather than the entry day: MINOR -- a genuinely strong "
+        "stock rarely stops qualifying within the 5-day entry window. "
+        "Order-block-missing handling (no trade if no down candle has ever occurred): MINOR -- "
+        "essentially never binds with 50+ days of history. "
+        "Stop buffer ('just below' the sweep low, read as a fixed 0.3%): MINOR -- the profile names "
+        "no exact number, and 0.3% is a small, disclosed buffer in the same spirit as this "
+        "program's existing ATR-buffer convention (ma_pullback.py), just simplified to a flat "
+        "percentage since this strategy needs no ATR for any other purpose. "
+        "5-trading-day entry window (via a limited forward-fill, sweep day itself excluded from "
+        "firing, a newer sweep superseding an older pending one): MINOR-to-MODERATE, DIRECTIONALLY "
+        "UNKNOWN -- a reasonable, disclosed reading of the profile's own plain-English window; a "
+        "stricter or looser window would plausibly change trade frequency. "
+        "Literal zone-high entry fill with no price improvement on a gap day: MINOR, "
+        "DIRECTIONALLY CONSERVATIVE -- can only make the modeled fill worse than the published "
+        "rule on a gap day, never better. "
+        "Target = min(prior-20-day high, entry + 2x risk): MINOR, a direct restatement of the "
+        "profile's own 'or 2x the risk if that is nearer' language. "
+        "15-trading-day time-stop restated as a calendar-day threshold: MINOR, the same convention "
+        "already established by every other single-vintage time-stop strategy in this program. "
+        "Protective stop-loss/position sizing being this program's own standard convention rather "
+        "than part of the original method: MINOR by itself, but structurally significant in that "
+        "the original Instagram-reel method documents no position-sizing rule at all -- this "
+        "applies to EVERY strategy in this program, not specific to this one, same disclosure "
+        "every prior PublishedStrategy record makes."
+    ),
+)
