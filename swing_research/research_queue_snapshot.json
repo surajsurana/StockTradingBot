@@ -1,3 +1,11 @@
 {
-  "current": null
+  "current": {
+    "key": "liquidity_sweep_order_block_india",
+    "name": "Liquidity Sweep + Order Block (Smart Money Concepts)",
+    "mode": "backtest",
+    "in_progress": false,
+    "stale": false,
+    "claimed_days_ago": null,
+    "horizon_lane": "swing"
+  }
 }
