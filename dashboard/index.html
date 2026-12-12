@@ -3937,9 +3937,7 @@ function flowPaint(ctx, p){
       ctx.fillText(t.s.s.length > 11 ? t.s.s.slice(0, 10) + "…" : t.s.s, t.x + 7, t.y + 14);
       ctx.font = "bold 12px 'IBM Plex Mono', ui-monospace, monospace"; ctx.fillStyle = `rgb(${c})`;
       if(FLOW.rank === "nf" && t.s.nf != null){
-        ctx.fillText((t.s.nf > 0 ? "+₹" : "−₹") + Math.abs(t.s.nf).toFixed(1) + " Cr", t.x + 7, t.y + 31);
-        ctx.font = "10px 'IBM Plex Mono', ui-monospace, monospace"; ctx.fillStyle = FLOW_C.text; ctx.textAlign = "right";
-        ctx.fillText((t.s.last > 0 ? "+" : "") + t.s.last.toFixed(1) + "%", t.x + g.tw - 6, t.y + 14); ctx.textAlign = "left";
+        ctx.fillText((t.s.nf > 0 ? "+₹" : "−₹") + Math.abs(t.s.nf).toFixed(1) + " Cr", t.x + 7, t.y + 31);   // % move is in the hover tip
       } else ctx.fillText((t.s.last > 0 ? "+" : "") + t.s.last.toFixed(2) + "%", t.x + 7, t.y + 31); }
     ctx.globalAlpha = 1;
   }
