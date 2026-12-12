@@ -32,6 +32,16 @@ class TestBuildFlow(unittest.TestCase):
         self.assertEqual([s["s"] for s in d["stocks"]], ["UP", "DOWN"])      # strongest first
         self.assertEqual(d["sectors"][0], {"name": "Autos", "pct": 4.0, "n": 1, "up": 1, "down": 0})
 
+    def test_net_buying_counts_turnover_on_rising_bars_minus_falling_bars(self):
+        c = _closes()
+        v = pd.DataFrame({"UP.NS": [0, 0, 0, 1e5, 1e5, 1e5, 1e5], "DOWN.NS": [0, 0, 0, 1e5, 1e5, 1e5, 2e5],
+                          "NEW.NS": [0] * 7}, index=c.index)
+        by = {s["s"]: s for s in build_flow(c, {}, v)["stocks"]}
+        # UP rises every bar: all turnover is buying = 1e5 x (101+102+103+104) = 4.1 crore
+        self.assertEqual((by["UP"]["buy"], by["UP"]["sell"], by["UP"]["nf"]), (4.1, 0.0, 4.1))
+        # DOWN: 49 (fall), 48 (fall), 48 carried (no move), 47 on 2e5 (fall) = 49+48+94 lakh = -1.91 cr
+        self.assertEqual((by["DOWN"]["buy"], by["DOWN"]["nf"]), (0.0, -1.91))
+
     def test_one_session_is_not_enough(self):
         c = _closes()
         self.assertFalse(build_flow(c[c.index.date == c.index[-1].date()], {})["ok"])

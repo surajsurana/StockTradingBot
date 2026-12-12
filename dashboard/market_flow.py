@@ -20,17 +20,25 @@ from datetime import datetime, timedelta, timezone
 from typing import Callable, Optional
 
 IST = timezone(timedelta(hours=5, minutes=30))
-TOP_TILES = 24                       # strongest / weakest names led into tiles on each side
+TOP_TILES = 15                       # most net-bought / most net-sold names led into tiles on each side
+CRORE = 1e7
 
 
 def _r(x: float) -> Optional[float]:
     return None if x is None or not math.isfinite(x) else round(float(x), 2)
 
 
-def build_flow(close, sector_map: dict) -> dict:
-    """close: DataFrame, DatetimeIndex (5-minute bars, any tz), one column per symbol (".NS" or bare).
-    Returns the payload the page draws. The session is the LAST date in the index; each stock's
-    reference is its last close on the date before it -- so a Saturday shows Friday against Thursday."""
+def build_flow(close, sector_map: dict, volume=None) -> dict:
+    """close: DataFrame, DatetimeIndex (5-minute bars, any tz), one column per symbol (".NS" or bare);
+    volume: the same shape, or None. Returns the payload the page draws. The session is the LAST date in
+    the index; each stock's reference is its last close on the date before it -- so a Saturday shows
+    Friday against Thursday.
+
+    NET BUYING (Suraj, 2026-12-12: "top 15 stocks with volume buy in green and top 15 in volume sold in
+    red ... demand and supply"). Every share traded has a buyer and a seller, so bought volume always
+    equals sold volume; what differs is which side was pushing. Each 5-minute bar's rupee turnover
+    (volume x close) counts as BUYING if the price rose over that bar and SELLING if it fell (unchanged
+    bars count for neither) -- the standard money-flow split. nf = buying - selling, in rupees crore."""
     import pandas as pd
 
     if close is None or close.empty:
@@ -40,6 +48,9 @@ def build_flow(close, sector_map: dict) -> dict:
         idx = idx.tz_convert(IST)
     close = close.copy()
     close.index = idx
+    if volume is not None:
+        volume = volume.copy()
+        volume.index = idx
     dates = sorted(set(idx.date))
     if len(dates) < 2:
         return {"ok": False, "error": "Need two sessions of bars to measure today's move."}
@@ -61,7 +72,15 @@ def build_flow(close, sector_map: dict) -> dict:
         if last is None:
             continue
         symbol = str(col).replace(".NS", "")
-        stocks.append({"s": symbol, "sec": sector_map.get(symbol) or "Others", "p": path, "last": last})
+        row = {"s": symbol, "sec": sector_map.get(symbol) or "Others", "p": path, "last": last}
+        if volume is not None and col in volume.columns:
+            vol = volume[close.index.date == session].sort_index()[col].fillna(0.0)
+            move = series.diff()
+            move.iloc[0] = series.iloc[0] - base
+            value = (vol * series).fillna(0.0)
+            buy, sell = float(value[move > 0].sum()), float(value[move < 0].sum())
+            row.update(buy=_r(buy / CRORE), sell=_r(sell / CRORE), nf=_r((buy - sell) / CRORE))
+        stocks.append(row)
 
     stocks.sort(key=lambda x: -x["last"])
     sectors = {}
@@ -83,15 +102,16 @@ def build_flow(close, sector_map: dict) -> dict:
 
 
 def fetch_closes(symbols: list):
-    """5-minute closes for the last few sessions, one batched Yahoo call. period=5d so a Monday or the
-    day after a holiday still has a previous session to measure against."""
+    """(closes, volumes): 5-minute bars for the last few sessions, one batched Yahoo call. period=5d so
+    a Monday or the day after a holiday still has a previous session to measure against."""
     import yfinance as yf
     tickers = [s if s.endswith(".NS") else s + ".NS" for s in symbols]
     df = yf.download(tickers, period="5d", interval="5m", group_by="column", threads=True,
                      progress=False, auto_adjust=False)
     close = df["Close"] if "Close" in df else None
+    volume = df["Volume"] if "Volume" in df else None
     del df
-    return close
+    return close, volume
 
 
 def market_open_now(now: Optional[datetime] = None) -> bool:
@@ -125,7 +145,8 @@ class MarketFlowCache:
     def _default_build() -> dict:
         from research_lab.performance_analyst import load_sector_map
         from swing_research.universe import get_swing_universe
-        return build_flow(fetch_closes(get_swing_universe()), load_sector_map())
+        close, volume = fetch_closes(get_swing_universe())
+        return build_flow(close, load_sector_map(), volume)
 
     def _refresh_once(self) -> None:
         try:
