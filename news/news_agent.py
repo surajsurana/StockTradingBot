@@ -57,8 +57,16 @@ def fetch_yfinance_news(symbol: str, max_items: int = 8) -> list:
     dicts with 'title' and 'publisher'. Returns an empty list if nothing is
     available -- callers should treat that as "no news signal", not an error.
     """
-    ticker = yf.Ticker(symbol)
-    raw_news = ticker.news or []
+    # A FAILING FEED IS "NO NEWS", NOT A CRASH -- the promise this docstring always made. Yahoo's
+    # news endpoint started answering "YAHOO! FINANCE IS CURRENTLY DOWN" (YFDataException) while its
+    # prices kept working, and the exception ran up through Portfolio B's and C's daily runs: B saved
+    # nothing from 2026-11-02 to 12-12 and C nothing after 11-24. The RSS sources still feed the
+    # assessment when this returns empty.
+    try:
+        raw_news = yf.Ticker(symbol).news or []
+    except Exception as e:
+        print(f"yfinance news unavailable for {symbol} ({type(e).__name__}: {e}) -- treated as no news")
+        return []
 
     articles = []
     for item in raw_news[:max_items]:
