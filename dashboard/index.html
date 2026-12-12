@@ -580,6 +580,15 @@ dialog button{font:inherit;padding:6px 12px;border:1px solid var(--rule);backgro
 @media (max-width:560px){h1{font-size:22px}.status{margin-left:0}}
 @media (prefers-reduced-motion: no-preference){.dot.on,.agent .st.working{animation:pulse 2s infinite}@keyframes pulse{50%{box-shadow:0 0 0 6px transparent}}}
 @media (prefers-reduced-motion: reduce){.agent{transition:none}}
+.flowbar{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-bottom:12px}
+.flowchip{padding:4px 10px;border:1px solid var(--rule);border-radius:999px;font-size:12.5px;color:var(--muted);background:var(--card)}
+.flowchip.on{border-color:var(--live);color:var(--live)}
+.flowcount{font-family:"IBM Plex Mono",ui-monospace,monospace;font-size:13px}
+#flow-find{margin-left:auto;width:170px;border:1px solid var(--rule);border-radius:4px;padding:5px 9px;background:var(--card);color:var(--ink);font:inherit}
+.flowwrap{position:relative;overflow-x:auto;border-radius:8px;background:#070B10;border:1px solid #16202B}
+#flow-canvas{display:block}
+.flowtip{position:absolute;z-index:5;pointer-events:none;background:#0F1720;color:#E8EEF3;border:1px solid #2A3A48;border-radius:5px;padding:6px 9px;font-size:12.5px;white-space:nowrap}
+.flowtip .note{color:#8C9AA7}
 </style>
 </head>
 <body>
@@ -615,6 +624,7 @@ dialog button{font:inherit;padding:6px 12px;border:1px solid var(--rule);backgro
     <button role="tab" aria-selected="true" data-tab="live">Live day</button>
     <button role="tab" aria-selected="false" data-tab="team">The team</button>
     <button role="tab" aria-selected="false" data-tab="orders">Orders</button>
+    <button role="tab" aria-selected="false" data-tab="flow">Market Flow</button>
     <!-- STRATEGIES IS A GROUP, not a page. A strategy's whole life is here -- researched, paper
          traded, promoted to live, retired -- and each stage is one view of the same list, so
          Research came out of the top level and sits with the three it feeds. -->
@@ -658,6 +668,14 @@ dialog button{font:inherit;padding:6px 12px;border:1px solid var(--rule);backgro
   </div>
 </section>
 
+<section id="tab-flow" hidden>
+  <div class="repbar flowbar"><h2 style="margin:0">Market Flow</h2>
+    <span id="flow-session" class="flowchip"></span>
+    <span class="flowcount"><b class="gain" id="flow-up">–</b> up · <b class="loss" id="flow-down">–</b> down</span>
+    <input id="flow-find" type="search" placeholder="find a stock…" autocomplete="off" title="Highlight one stock's line"></div>
+  <p id="flow-status" class="note"></p>
+  <div class="flowwrap"><canvas id="flow-canvas" aria-label="Every traded stock's move today, fanning out from yesterday's close"></canvas><div id="flow-tip" class="flowtip" hidden></div></div>
+</section>
 <section id="tab-notifications" hidden>
   <h2>Notifications</h2>
   <!-- ONE TIMELINE, newest at the top. Two tables meant deciding which of them a thing belonged in
@@ -923,6 +941,7 @@ document.querySelectorAll("[data-tab]").forEach(b => b.addEventListener("click",
     if(typeof STATE !== "undefined" && STATE) renderRegistry(STATE);
   }
   syncStratNav();
+  if(typeof flowTab === "function") flowTab(b.dataset.tab === "flow");
   // fetched on demand rather than folded into /api/state: credential status has nothing to do with
   // trading data, and the state payload is already ~2MB rebuilt on every poll
   if(b.dataset.tab === "settings" && typeof loadCredentials === "function") loadCredentials();
@@ -3761,6 +3780,224 @@ function renderResearchResults(rm, laneName){
 load();
 (function schedule(){ setTimeout(async () => { await load(); schedule(); }, STATE && STATE.market_open ? REFRESH_OPEN_MS : REFRESH_CLOSED_MS); })();
 // The staleness line left the header on 2026-10-08, and the timer that kept it current went with it.
+
+// MARKET FLOW (2026-12-12, Suraj: "that kind of flowchart live animated diagram ... its own new page").
+// Every stock the bots trade is one line: its % move from yesterday's close, bar by bar, all leaving
+// one point (yesterday's close) and fanning out green above, red below. The lines then sort into a
+// tally column -- one slot per stock, strongest at the top -- and the strongest and weakest names
+// flow on into tiles. Drawn on a canvas: the static picture is painted once to an offscreen layer,
+// and each frame only adds the moving particles and whatever is under the mouse.
+const FLOW = {data: null, timer: null, raf: 0, t0: 0, layer: null, routes: [], parts: [], hover: null,
+              sec: "", find: "", W: 0, H: 640, geom: null, lastKey: ""};
+const FLOW_C = {bg: "#070B10", grid: "#16202B", text: "#C9D3DD", dim: "#5F6D7A", up: "46,229,157", down: "255,92,92", white: "#F4F7FA"};
+// CALLED FROM THE TAB CLICK, which on page load fires (restoring the last page) long before this part
+// of the script has run -- FLOW does not exist yet then. So the work is deferred one tick, by when
+// the whole script has.
+function flowTab(on){ setTimeout(() => flowTabNow(on), 0); }
+function flowTabNow(on){
+  clearInterval(FLOW.timer); FLOW.timer = null;
+  if(!on){ cancelAnimationFrame(FLOW.raf); FLOW.raf = 0; return; }
+  flowLoad();
+  FLOW.timer = setInterval(flowLoad, 60000);
+}
+async function flowLoad(){
+  let d;
+  try { d = await (await fetch("/api/market_flow", {cache: "no-store"})).json(); }
+  catch(e){ return flowStatus("Could not reach the server."); }
+  if(!d.ok){
+    flowStatus(d.loading ? "Fetching today's prices for every stock — about 20 seconds…" : `Prices unavailable: ${d.error || "unknown"}`);
+    if(d.loading) setTimeout(() => { if(CUR_TAB === "flow") flowLoad(); }, 5000);
+    return;
+  }
+  const key = d.session + d.as_of + d.stocks.length;
+  const fresh = !FLOW.data;
+  FLOW.data = d;
+  document.getElementById("flow-status").hidden = true;
+  const sess = new Date(d.session + "T00:00:00").toLocaleDateString("en-IN", {weekday: "short", day: "numeric", month: "short"});
+  const chip = document.getElementById("flow-session");
+  chip.textContent = `${sess} · ${d.market_open ? "as of " + d.as_of : "closed " + d.as_of}`;
+  chip.title = `Each line is a stock's move from its ${d.prev_session} close, in 5-minute steps. Prices from Yahoo, a few minutes behind. Updated ${d.built_at}.${d.stale_error ? " Last refresh failed: " + d.stale_error : ""}`;
+  chip.classList.toggle("on", !!d.market_open);
+  document.getElementById("flow-up").textContent = d.up;
+  document.getElementById("flow-down").textContent = d.down;
+  if(key !== FLOW.lastKey){ FLOW.lastKey = key; flowLayout(fresh); }
+  if(!FLOW.raf) FLOW.raf = requestAnimationFrame(flowFrame);
+}
+function flowStatus(msg){ const el = document.getElementById("flow-status"); el.hidden = false; el.textContent = msg; }
+
+function flowLayout(intro){
+  const d = FLOW.data, cv = document.getElementById("flow-canvas"), wrap = cv.parentElement;
+  const W = Math.max(960, wrap.clientWidth), H = FLOW.H, dpr = window.devicePixelRatio || 1;
+  FLOW.W = W; cv.width = W * dpr; cv.height = H * dpr; cv.style.width = W + "px"; cv.style.height = H + "px";
+  const mid = H / 2, xa = 206, xb = Math.round(W * 0.56), xt = xb + 46, colW = 30;
+  const all = d.stocks.flatMap(s => s.p.filter(v => v != null).map(Math.abs)).sort((a, b) => a - b);
+  const R = Math.max(1, all[Math.floor(all.length * 0.97)] || 1);
+  const ys = v => mid - Math.max(-1.08, Math.min(1.08, v / R)) * (mid - 34);
+  const lead = 46, n = d.times.length, step = (xb - xa - lead) / Math.max(1, n);
+  const ups = d.stocks.filter(s => s.last > 0), downs = d.stocks.filter(s => s.last <= 0).reverse();
+  const slotH = (mid - 40) / Math.max(1, ups.length, downs.length);
+  const slot = new Map();
+  ups.forEach((s, i) => slot.set(s.s, mid - 6 - (ups.length - i - 0.5) * slotH));   // strongest at the top
+  downs.forEach((s, i) => slot.set(s.s, mid + 6 + (downs.length - i - 0.5) * slotH));  // weakest at the bottom
+  // tiles: the strongest TOP above the line, the weakest TOP below
+  const tx0 = xt + colW + 70, tw = 112, th = 46, gap = 8, cols = Math.max(1, Math.floor((W - tx0 - 10 + gap) / (tw + gap)));
+  const per = Math.min(d.top, cols * Math.floor((mid - 30) / (th + gap)));
+  const tiles = [];
+  const best = d.stocks.slice(0, per).filter(s => s.last > 0), worst = d.stocks.slice(-per).filter(s => s.last < 0);
+  const rowsUp = Math.ceil(best.length / cols), rowsDn = Math.ceil(worst.length / cols);
+  best.forEach((s, i) => tiles.push({s, x: tx0 + (i % cols) * (tw + gap), y: mid - 18 - (rowsUp - Math.floor(i / cols)) * (th + gap) + gap}));
+  worst.forEach((s, i) => tiles.push({s, x: tx0 + (i % cols) * (tw + gap), y: mid + 18 + Math.floor(i / cols) * (th + gap)}));
+  const tileOf = new Map(tiles.map(t => [t.s.s, t]));
+  const bez = (x0, y0, x1, y1, k = 14) => Array.from({length: k}, (_, j) => { const t = (j + 1) / k, a = (x0 + x1) / 2;
+    return [(1-t)**3*x0 + 3*(1-t)**2*t*a + 3*(1-t)*t*t*a + t**3*x1, (1-t)**3*y0 + 3*(1-t)**2*t*y0 + 3*(1-t)*t*t*y1 + t**3*y1]; });
+  FLOW.routes = d.stocks.map(s => {
+    // From the single point (yesterday's close) each line eases out to its opening move, so the
+    // whole universe visibly fans out of one place, then follows its 5-minute bars.
+    const first = s.p.find(v => v != null), y0 = first == null ? mid : ys(first);
+    const line = [[xa, mid], ...bez(xa, mid, xa + lead, y0, 8)]; let lastY = y0;
+    s.p.forEach((v, i) => { if(v != null) lastY = ys(v); if(i > 0) line.push([xa + lead + i * step, lastY]); });
+    const sy = slot.get(s.s), sort = bez(xb, lastY, xt, sy, 12), t = tileOf.get(s.s);
+    const tile = t ? bez(xt + colW, sy, t.x, t.y + th / 2, 16) : [];
+    return {s, line, sort, tile, sy, up: s.last > 0, t};
+  });
+  FLOW.geom = {mid, xa, xb, xt, colW, ys, step, n, tiles, tw, th, R, slotH, lead};
+  FLOW.parts = Array.from({length: 140}, () => flowParticle(true));
+  FLOW.t0 = intro ? performance.now() : performance.now() - 3000;
+  FLOW.layer = null;
+}
+function flowParticle(scatter){
+  const r = FLOW.routes[Math.floor(Math.random() * FLOW.routes.length)];
+  return {r, u: scatter ? Math.random() : 0, v: 0.0016 + Math.random() * 0.0024};
+}
+function flowVisible(r){
+  return (!FLOW.sec || r.s.sec === FLOW.sec) && (!FLOW.find || r.s.s.includes(FLOW.find));
+}
+// The whole static picture at intro progress p (0..1). After the intro it is drawn once, to FLOW.layer.
+function flowPaint(ctx, p){
+  const d = FLOW.data, g = FLOW.geom, W = FLOW.W, H = FLOW.H;
+  ctx.fillStyle = FLOW_C.bg; ctx.fillRect(0, 0, W, H);
+  ctx.font = "11px 'IBM Plex Mono', ui-monospace, monospace"; ctx.textBaseline = "middle";
+  // grid: the zero line and a few % levels, with time marks along the bottom
+  ctx.strokeStyle = FLOW_C.grid; ctx.lineWidth = 1;
+  for(const lv of [-1, -0.5, 0.5, 1]){ const y = g.ys(lv * g.R); ctx.beginPath(); ctx.moveTo(g.xa, y); ctx.lineTo(g.xb, y); ctx.stroke();
+    ctx.fillStyle = FLOW_C.dim; ctx.textAlign = "right"; ctx.fillText((lv > 0 ? "+" : "") + (lv * g.R).toFixed(1) + "%", g.xb - 4, y - 7); ctx.textAlign = "left"; }
+  d.times.forEach((t, i) => { if(i % 12 === 0 || i === d.times.length - 1){ ctx.fillStyle = FLOW_C.dim; ctx.fillText(t, g.xa + g.lead + i * g.step - 14, H - 12); } });
+  // sectors down the left, best to worst, coloured by their average move
+  const secs = d.sectors.slice(0, Math.floor((H - 40) / 26));
+  secs.forEach((s, i) => { const y = 26 + i * 26, on = !FLOW.sec || FLOW.sec === s.name, c = s.pct >= 0 ? FLOW_C.up : FLOW_C.down;
+    ctx.globalAlpha = on ? 1 : 0.35;
+    ctx.fillStyle = `rgba(${c},0.16)`; ctx.fillRect(8, y - 10, 178, 20);
+    ctx.fillStyle = `rgb(${c})`; ctx.fillRect(8, y - 10, 3, 20);
+    ctx.fillStyle = FLOW_C.text; ctx.fillText(s.name.length > 19 ? s.name.slice(0, 18) + "…" : s.name, 16, y);
+    ctx.fillStyle = `rgb(${c})`; ctx.textAlign = "right"; ctx.fillText((s.pct > 0 ? "+" : "") + s.pct.toFixed(2) + "%", 182, y); ctx.textAlign = "left";
+    ctx.globalAlpha = 1; });
+  FLOW.secHit = secs.map((s, i) => ({name: s.name, y: 26 + i * 26}));
+  // the lines, drawn out from yesterday's close
+  const pLine = Math.min(1, p / 0.6), pSort = Math.max(0, Math.min(1, (p - 0.5) / 0.3)), pTile = Math.max(0, Math.min(1, (p - 0.75) / 0.25));
+  ctx.lineWidth = 1;
+  for(const r of FLOW.routes){
+    const vis = flowVisible(r), c = r.up ? FLOW_C.up : FLOW_C.down;
+    ctx.strokeStyle = `rgba(${c},${vis ? 0.32 : 0.05})`;
+    const k = Math.max(1, Math.floor(r.line.length * pLine));
+    ctx.beginPath(); ctx.moveTo(r.line[0][0], r.line[0][1]);
+    for(let i = 1; i < k; i++) ctx.lineTo(r.line[i][0], r.line[i][1]);
+    if(pSort > 0){ const m = Math.ceil(r.sort.length * pSort); for(let i = 0; i < m; i++) ctx.lineTo(r.sort[i][0], r.sort[i][1]); }
+    ctx.stroke();
+  }
+  ctx.fillStyle = FLOW_C.white; ctx.beginPath(); ctx.arc(g.xa, g.mid, 3.5, 0, 7); ctx.fill();
+  // the tally column: one slot per stock, bar length = size of its move
+  if(pSort > 0){
+    ctx.globalAlpha = pSort;
+    ctx.fillStyle = "#0E151D"; ctx.fillRect(g.xt, 24, g.colW, H - 48);
+    for(const r of FLOW.routes){ const c = r.up ? FLOW_C.up : FLOW_C.down, len = Math.min(g.colW, 4 + Math.abs(r.s.last) / g.R * g.colW * 0.7);
+      ctx.fillStyle = `rgba(${c},${flowVisible(r) ? 0.9 : 0.15})`; ctx.fillRect(g.xt, r.sy - Math.max(0.6, g.slotH * 0.35), len, Math.max(1.2, g.slotH * 0.7)); }
+    ctx.strokeStyle = FLOW_C.white; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.moveTo(g.xt - 6, g.mid); ctx.lineTo(g.xt + g.colW + 6, g.mid); ctx.stroke();
+    ctx.font = "bold 15px 'IBM Plex Mono', ui-monospace, monospace";
+    ctx.fillStyle = `rgb(${FLOW_C.up})`; ctx.fillText("▲ " + d.up, g.xt - 4, 14);
+    ctx.fillStyle = `rgb(${FLOW_C.down})`; ctx.fillText("▼ " + d.down, g.xt - 4, H - 12);
+    ctx.globalAlpha = 1;
+  }
+  // tiles and the curves into them
+  if(pTile > 0){
+    ctx.globalAlpha = pTile; ctx.lineWidth = 1;
+    for(const r of FLOW.routes){ if(!r.t) continue; const c = r.up ? FLOW_C.up : FLOW_C.down;
+      ctx.strokeStyle = `rgba(${c},${flowVisible(r) ? 0.45 : 0.06})`; ctx.beginPath(); ctx.moveTo(g.xt + g.colW, r.sy);
+      r.tile.forEach(pt => ctx.lineTo(pt[0], pt[1])); ctx.stroke(); }
+    for(const t of g.tiles){ const c = t.s.last > 0 ? FLOW_C.up : FLOW_C.down, vis = flowVisible({s: t.s}), grow = 0.85 + 0.15 * pTile;
+      const w = g.tw * grow, h = g.th * grow;
+      ctx.globalAlpha = pTile * (vis ? 1 : 0.25);
+      ctx.fillStyle = `rgba(${c},0.13)`; ctx.strokeStyle = `rgba(${c},0.75)`;
+      flowRound(ctx, t.x, t.y, w, h, 5); ctx.fill(); ctx.stroke();
+      ctx.font = "bold 12px 'IBM Plex Sans', system-ui, sans-serif"; ctx.fillStyle = FLOW_C.white;
+      ctx.fillText(t.s.s.length > 12 ? t.s.s.slice(0, 11) + "…" : t.s.s, t.x + 8, t.y + 15);
+      ctx.font = "bold 13px 'IBM Plex Mono', ui-monospace, monospace"; ctx.fillStyle = `rgb(${c})`;
+      ctx.fillText((t.s.last > 0 ? "+" : "") + t.s.last.toFixed(2) + "%", t.x + 8, t.y + 33); }
+    ctx.globalAlpha = 1;
+  }
+}
+function flowRound(ctx, x, y, w, h, r){ ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r); ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath(); }
+function flowFrame(now){
+  FLOW.raf = 0;
+  if(CUR_TAB !== "flow" || !FLOW.data) return;
+  if(document.hidden){ FLOW.raf = requestAnimationFrame(flowFrame); return; }
+  const cv = document.getElementById("flow-canvas"), ctx = cv.getContext("2d"), dpr = window.devicePixelRatio || 1;
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  const p = Math.min(1, (now - FLOW.t0) / 2600);
+  if(p < 1){ flowPaint(ctx, 1 - Math.pow(1 - p, 2)); }
+  else {
+    if(!FLOW.layer){ FLOW.layer = document.createElement("canvas"); FLOW.layer.width = cv.width; FLOW.layer.height = cv.height;
+      const lc = FLOW.layer.getContext("2d"); lc.setTransform(dpr, 0, 0, dpr, 0, 0); flowPaint(lc, 1); }
+    ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(FLOW.layer, 0, 0); ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    // particles: bright points running out along the routes, from yesterday's close to the tiles
+    ctx.globalCompositeOperation = "lighter";
+    for(let i = 0; i < FLOW.parts.length; i++){
+      const q = FLOW.parts[i]; q.u += q.v;
+      const pts = q.r.line.concat(q.r.sort, q.r.tile);
+      if(q.u >= 1 || !flowVisible(q.r)){ FLOW.parts[i] = flowParticle(false); continue; }
+      const f = q.u * (pts.length - 1), j = Math.floor(f), a = pts[j], b = pts[Math.min(j + 1, pts.length - 1)], t = f - j;
+      const x = a[0] + (b[0] - a[0]) * t, y = a[1] + (b[1] - a[1]) * t, c = q.r.up ? FLOW_C.up : FLOW_C.down;
+      const gr = ctx.createRadialGradient(x, y, 0, x, y, 5); gr.addColorStop(0, `rgba(${c},0.95)`); gr.addColorStop(1, `rgba(${c},0)`);
+      ctx.fillStyle = gr; ctx.fillRect(x - 5, y - 5, 10, 10);
+    }
+    ctx.globalCompositeOperation = "source-over";
+    if(FLOW.hover) flowHighlight(ctx, FLOW.hover);
+  }
+  FLOW.raf = requestAnimationFrame(flowFrame);
+}
+function flowHighlight(ctx, r){
+  const g = FLOW.geom, pts = r.line.concat(r.sort, r.tile);
+  ctx.strokeStyle = FLOW_C.white; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(pts[0][0], pts[0][1]);
+  for(const pt of pts) ctx.lineTo(pt[0], pt[1]); ctx.stroke();
+  if(r.tile.length === 0){ ctx.beginPath(); ctx.moveTo(g.xt + g.colW, r.sy); ctx.lineTo(g.xt + g.colW + 40, r.sy); ctx.stroke(); }
+}
+function flowHit(ev){
+  const cv = document.getElementById("flow-canvas"), b = cv.getBoundingClientRect(), x = ev.clientX - b.left, y = ev.clientY - b.top, g = FLOW.geom;
+  if(!g) return null;
+  const t = g.tiles.find(t => x >= t.x && x <= t.x + g.tw && y >= t.y && y <= t.y + g.th);
+  if(t) return {route: FLOW.routes.find(r => r.s.s === t.s.s)};
+  if(x < 196){ const s = (FLOW.secHit || []).find(s => Math.abs(s.y - y) <= 11); return s ? {sector: s.name} : null; }
+  if(x >= g.xt - 4 && x <= g.xt + g.colW + 4){ let best = null, bd = 1e9;
+    for(const r of FLOW.routes){ const dd = Math.abs(r.sy - y); if(dd < bd && flowVisible(r)){ bd = dd; best = r; } } return best && bd < 6 ? {route: best} : null; }
+  if(x > g.xa && x <= g.xb){ const i = x < g.xa + g.lead ? Math.round((x - g.xa) / g.lead * 8) : 8 + Math.round((x - g.xa - g.lead) / g.step); let best = null, bd = 1e9;
+    for(const r of FLOW.routes){ if(!flowVisible(r)) continue; const pt = r.line[Math.min(i, r.line.length - 1)], dd = Math.abs(pt[1] - y); if(dd < bd){ bd = dd; best = r; } }
+    return best && bd < 6 ? {route: best} : null; }
+  return null;
+}
+(function wireFlow(){
+  const cv = document.getElementById("flow-canvas"), tip = document.getElementById("flow-tip");
+  cv.addEventListener("mousemove", ev => {
+    const h = flowHit(ev); FLOW.hover = h && h.route || null;
+    cv.style.cursor = h ? "pointer" : "default";
+    if(FLOW.hover){ const s = FLOW.hover.s; tip.hidden = false;
+      tip.innerHTML = `<b>${esc(s.s)}</b> <span class="${s.last > 0 ? "gain" : "loss"}">${s.last > 0 ? "+" : ""}${s.last.toFixed(2)}%</span><br><span class="note">${esc(s.sec)}</span>`;
+      const b = cv.parentElement.getBoundingClientRect(); tip.style.left = (ev.clientX - b.left + cv.parentElement.scrollLeft + 14) + "px"; tip.style.top = (ev.clientY - b.top + 12) + "px"; }
+    else tip.hidden = true;
+  });
+  cv.addEventListener("mouseleave", () => { FLOW.hover = null; tip.hidden = true; });
+  cv.addEventListener("click", ev => { const h = flowHit(ev); if(h && h.sector){ FLOW.sec = FLOW.sec === h.sector ? "" : h.sector; FLOW.layer = null; } });
+  document.getElementById("flow-find").addEventListener("input", e => { FLOW.find = e.target.value.trim().toUpperCase(); FLOW.layer = null; });
+  window.addEventListener("resize", () => { if(FLOW.data && CUR_TAB === "flow") flowLayout(false); });
+})();
 </script>
 </body>
 </html>

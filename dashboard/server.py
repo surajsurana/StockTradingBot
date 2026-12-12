@@ -765,6 +765,7 @@ class DashboardHandler(BaseHTTPRequestHandler):
     live_runner = LiveRunner()
     price_cache: PriceCache = None
     roadmap_cache: RoadmapCache = RoadmapCache()
+    market_flow_cache = None        # dashboard.market_flow.MarketFlowCache, made on first use
     balance_cache: KiteBalanceCache = KiteBalanceCache()
     access_key: str = ""
 
@@ -1150,6 +1151,16 @@ class DashboardHandler(BaseHTTPRequestHandler):
             rate = float(getattr(self.price_cache, "usdinr", 0) or 0)
             self._send(200, json.dumps(series_for(root, key, rate)).encode("utf-8"),
                        "application/json")
+            return
+        if parsed.path == "/api/market_flow":
+            # The Market Flow page: every traded stock's move through the session. Built in a
+            # background thread that runs only while the page is being polled (see MarketFlowCache).
+            from dashboard.market_flow import MarketFlowCache
+            if DashboardHandler.market_flow_cache is None:
+                DashboardHandler.market_flow_cache = MarketFlowCache()
+            payload = DashboardHandler.market_flow_cache.get()
+            self._send(HTTPStatus.OK, json.dumps(json_safe(payload), allow_nan=False).encode("utf-8"),
+                       "application/json", extra)
             return
         if parsed.path == "/api/strategies":
             # THE OTHER MODE'S STRATEGY LIST, AND NOTHING ELSE. The Paper and Live tabs of Strategies
