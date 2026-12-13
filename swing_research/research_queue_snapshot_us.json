@@ -1,11 +1,11 @@
 {
   "current": {
-    "key": "us_price_delay_factor",
-    "name": "Price Delay Factor (Slow Information Diffusion)",
+    "key": "us_earnings_announcement_premium",
+    "name": "Earnings Announcement Premium (US)",
     "mode": "backtest",
-    "in_progress": true,
-    "stale": true,
-    "claimed_days_ago": 17.000061058622684,
+    "in_progress": false,
+    "stale": false,
+    "claimed_days_ago": null,
     "horizon_lane": "swing"
   }
 }
