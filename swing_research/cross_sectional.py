@@ -1692,3 +1692,51 @@ def compute_crypto_max_effect_percentile_ranks(data: dict,
     wide = pd.DataFrame(scores)
     pct_ranks = _percentile_rank_rows(wide)
     return {symbol: pct_ranks[symbol] for symbol in pct_ranks.columns}
+
+
+LIQUIDITY_SWEEP_ORDER_BLOCK_FORMATION_DAYS = 20  # the candidate's own 20-day "strongest stocks"
+                                                   # selection window (research_roadmap.py
+                                                   # key="liquidity_sweep_order_block_india") -- a
+                                                   # practitioner method, not a published paper, so
+                                                   # unlike every J-month momentum window above this
+                                                   # is restated directly from the candidate profile's
+                                                   # own plain-English rule rather than a cited source.
+
+
+def compute_liquidity_sweep_order_block_score(price_history: pd.DataFrame) -> pd.Series:
+    """
+    The candidate's own selection-leg formation return: cumulative Close-to-Close return over the
+    prior LIQUIDITY_SWEEP_ORDER_BLOCK_FORMATION_DAYS (20) trading days -- the SAME single-period
+    cumulative-return construction as compute_momentum_score()/compute_short_term_reversal_score(),
+    just this candidate's own 20-day window. No .shift() needed before .rolling() -- the return at
+    row i uses only Close prices up to and including row i, no lookahead.
+    """
+    close = price_history["Close"]
+    return close / close.shift(LIQUIDITY_SWEEP_ORDER_BLOCK_FORMATION_DAYS) - 1
+
+
+def compute_liquidity_sweep_order_block_percentile_ranks(data: dict) -> dict:
+    """
+    data: {symbol: DataFrame of daily OHLCV bars}.
+
+    Returns {symbol: pd.Series of lsob_return_percentile (0-100), indexed by date} -- each symbol's
+    cross-sectional percentile rank, among whatever symbols have a valid (non-NaN, i.e. >=20 bars of
+    history) formation return that day, of its own trailing 20-day return. HIGH percentile means a
+    STRONGER recent 20-day return -- this strategy's entry condition is percentile >=80 (the top
+    QUINTILE, per the candidate profile's own "top 20% of the universe" language, not this module's
+    usual decile), AND Close above its own 50-day average (checked by the strategy itself, not here
+    -- this function only ever computes the UNIVERSE-RELATIVE return leg). Same vectorized
+    .rank(axis=1, pct=True) construction as every other cross-sectional signal in this module.
+    """
+    scores = {}
+    for symbol, df in data.items():
+        if df is None or df.empty:
+            continue
+        scores[symbol] = compute_liquidity_sweep_order_block_score(df.sort_index())
+
+    if not scores:
+        return {}
+
+    wide = pd.DataFrame(scores)
+    pct_ranks = _percentile_rank_rows(wide)
+    return {symbol: pct_ranks[symbol] for symbol in pct_ranks.columns}

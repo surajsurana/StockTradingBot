@@ -2236,3 +2236,52 @@ def run_volume_weighted_momentum_india_experiment(data: dict, start_date: date, 
             "volume_weighted_momentum_india_percentile_based_early_exit": False,
         },
     )
+
+
+def run_liquidity_sweep_order_block_india_experiment(data: dict, start_date: date, end_date: date,
+                                                      starting_capital: float = 1_000_000,
+                                                      n_walk_forward_windows: int = 3,
+                                                      narrative_api_key: str = "",
+                                                      narrative_call_fn: Optional[Callable[[str], str]] = None,
+                                                      experiments_dir: str = SWING_EXPERIMENTS_DIR,
+                                                      knowledge_base_path: str = SWING_KNOWLEDGE_BASE_PATH,
+                                                      skip_regime_breakdown: bool = False) -> str:
+    """
+    Thin wrapper over run_generic_swing_experiment() for Liquidity Sweep +
+    Order Block (Smart Money Concepts) -- computes the candidate's own
+    20-day-return cross-sectional percentile ONCE up front (same pattern
+    as Cross-Sectional Momentum's own single-leg percentile), reused
+    across every walk-forward window by run_walk_forward_generic()'s own
+    per-window slicing of extra_columns_by_symbol. The strategy's own
+    second selection leg (Close above its own 50-day average) and the
+    entire liquidity-sweep/order-block/entry-window mechanism are
+    per-symbol and computed inside the strategy's own precompute(), not
+    here -- see swing_research/strategies/liquidity_sweep_order_block_india.py.
+    """
+    from swing_research.strategies.liquidity_sweep_order_block_india import LiquiditySweepOrderBlockIndiaStrategy
+    from swing_research.published_research_analyst import LIQUIDITY_SWEEP_ORDER_BLOCK_INDIA
+    from swing_research.cross_sectional import compute_liquidity_sweep_order_block_percentile_ranks
+
+    lsob_percentiles = compute_liquidity_sweep_order_block_percentile_ranks(data)
+    extra_columns = {symbol: series.rename("lsob_return_percentile") for symbol, series in lsob_percentiles.items()}
+
+    strategy = LiquiditySweepOrderBlockIndiaStrategy()
+    return run_generic_swing_experiment(
+        strategy, LIQUIDITY_SWEEP_ORDER_BLOCK_INDIA, data, start_date, end_date, starting_capital,
+        n_walk_forward_windows, extra_columns_by_symbol=extra_columns,
+        narrative_api_key=narrative_api_key, narrative_call_fn=narrative_call_fn,
+        experiments_dir=experiments_dir, knowledge_base_path=knowledge_base_path,
+        skip_regime_breakdown=skip_regime_breakdown,
+        extra_parameters={
+            "liquidity_sweep_order_block_india_risk_pct_per_unit": strategy.risk_pct_per_unit,
+            "liquidity_sweep_order_block_india_selection_return_percentile_threshold": 80.0,
+            "liquidity_sweep_order_block_india_selection_ma_period": 50,
+            "liquidity_sweep_order_block_india_sweep_lookback_days": 20,
+            "liquidity_sweep_order_block_india_entry_window_trading_days": 5,
+            "liquidity_sweep_order_block_india_stop_buffer_pct": 0.003,
+            "liquidity_sweep_order_block_india_max_reward_risk_multiple": 2.0,
+            "liquidity_sweep_order_block_india_time_stop_trading_days": 15,
+            "liquidity_sweep_order_block_india_single_vintage": True,
+            "liquidity_sweep_order_block_india_percentile_based_early_exit": False,
+        },
+    )
