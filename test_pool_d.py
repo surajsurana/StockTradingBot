@@ -319,9 +319,10 @@ class TestTickRecordsEquityWithDataFrameBars(unittest.TestCase):
     def test_tick_completes_and_values_held_position_at_last_close(self):
         import run_pool_d
         idx = pd.date_range("2026-12-14 09:15", periods=3, freq="5min")
-        bars = {"AAA": pd.DataFrame({"open": [10, 11, 12], "high": [10, 11, 12], "low": [10, 11, 12],
-                                     "close": [10.0, 11.0, 12.5], "volume": [1, 1, 1]}, index=idx),
-                "BBB": pd.DataFrame(columns=["open", "high", "low", "close", "volume"])}
+        # same columns fetch_kite_intraday builds (capitalised)
+        bars = {"AAA": pd.DataFrame({"Open": [10, 11, 12], "High": [10, 11, 12], "Low": [10, 11, 12],
+                                     "Close": [10.0, 11.0, 12.5], "Volume": [1, 1, 1]}, index=idx),
+                "BBB": pd.DataFrame(columns=["Open", "High", "Low", "Close", "Volume"])}
         state = {"last_processed_date": "2026-12-14", "context_by_symbol": {}, "cash": 1000.0,
                  "positions": {"AAA": {"quantity": 2, "entry_price": 9.0}}, "realized_pnl_today": 0.0}
         recorded = []

@@ -171,7 +171,7 @@ def _run_tick_locked(now: datetime.datetime) -> dict:
     # position at the last bar this tick used, so it agrees with the fills above.
     # Each value is a DataFrame of today's bars (not a list): `if bars` on a DataFrame raises, which
     # crashed every tick from 13 Oct to 14 Dec AFTER trading/saving, so only this record was lost.
-    _last = {sym: float(bars["close"].iloc[-1]) for sym, bars in todays_bars.items()
+    _last = {sym: float(bars["Close"].iloc[-1]) for sym, bars in todays_bars.items()
              if bars is not None and not bars.empty}
     _held = sum(float(p.get("quantity", 0) or 0) * _last.get(sym, float(p.get("entry_price", 0) or 0))
                 for sym, p in state["positions"].items())
