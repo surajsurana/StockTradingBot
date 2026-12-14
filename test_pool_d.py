@@ -312,5 +312,27 @@ class TestMarketHoursGate(unittest.TestCase):
         self.assertFalse(_is_market_hours(datetime.datetime(2026, 9, 13, 11, 0)))
 
 
+class TestTickRecordsEquityWithDataFrameBars(unittest.TestCase):
+    """fetch_all_intraday returns {symbol: DataFrame}. The tick's equity record used `if bars` /
+    bars[-1] (list idioms), which raised on every tick from 13 Oct to 14 Dec 2026."""
+
+    def test_tick_completes_and_values_held_position_at_last_close(self):
+        import run_pool_d
+        idx = pd.date_range("2026-12-14 09:15", periods=3, freq="5min")
+        bars = {"AAA": pd.DataFrame({"open": [10, 11, 12], "high": [10, 11, 12], "low": [10, 11, 12],
+                                     "close": [10.0, 11.0, 12.5], "volume": [1, 1, 1]}, index=idx),
+                "BBB": pd.DataFrame(columns=["open", "high", "low", "close", "volume"])}
+        state = {"last_processed_date": "2026-12-14", "context_by_symbol": {}, "cash": 1000.0,
+                 "positions": {"AAA": {"quantity": 2, "entry_price": 9.0}}, "realized_pnl_today": 0.0}
+        recorded = []
+        with patch.object(run_pool_d, "load_state", return_value=state), \
+             patch.object(run_pool_d, "save_state"), \
+             patch.object(run_pool_d, "fetch_all_intraday", return_value=bars), \
+             patch.object(run_pool_d, "process_tick", return_value={"new_entries": [], "new_exits": []}), \
+             patch.object(run_pool_d, "append_daily_equity", side_effect=lambda *a: recorded.append(a)):
+            run_pool_d._run_tick_locked(datetime.datetime(2026, 12, 14, 9, 30))
+        self.assertEqual(recorded, [("2026-12-14", 1000.0, 1025.0)])
+
+
 if __name__ == "__main__":
     unittest.main()
