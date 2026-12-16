@@ -1359,6 +1359,56 @@ EARNINGS_ANNOUNCEMENT_PREMIUM = PublishedStrategy(
 )
 
 
+EARNINGS_ANNOUNCEMENT_PREMIUM_US = PublishedStrategy(
+    name="Earnings Announcement Premium (US)",
+    source_citation=EARNINGS_ANNOUNCEMENT_PREMIUM.source_citation,
+    mechanism=EARNINGS_ANNOUNCEMENT_PREMIUM.mechanism,
+    rules=EARNINGS_ANNOUNCEMENT_PREMIUM.rules,
+    variant_chosen=(
+        "Same estimator, same month-end-to-month-end entry/exit, same volume-concentration-ratio "
+        "ranking as the India version (see EARNINGS_ANNOUNCEMENT_PREMIUM above) -- unchanged, none "
+        "of it is India-specific. Announcement dates come from the same "
+        "data/fetch_earnings_calendar.get_announcement_date_history(), which already takes bare "
+        "US tickers exactly as it takes NSE's \".NS\"-suffixed ones; the on-disk cache is keyed by "
+        "symbol, so this run's US dates and the India run's NSE dates never collide in the same "
+        "cache file. The only input that changed is the universe and price data (S&P 500, "
+        "swing_research/universe_us.py, in place of the NSE 500)."
+    ),
+    scope_reductions=(
+        EARNINGS_ANNOUNCEMENT_PREMIUM.scope_reductions
+        + " Long-only: this codebase has no short-selling infrastructure for ANY market yet (not "
+        "an NSE-specific gap -- the constraint is this codebase's own execution layer, not the "
+        "exchange)."
+    ),
+    distinctiveness=(
+        "Same code, same rules, DIFFERENT market and DIFFERENT data -- a genuinely separate "
+        "backtest, not a reuse of the India RESEARCH-status verdict (earnings_announcement_premium, "
+        "EXP-081, PASS, paper trading). F&L (2007)'s own sample IS US (CRSP/NYSE/AMEX/Nasdaq) "
+        "equities, so this test is the factor's home market, not a transplant, unlike the India "
+        "application -- and the 2013 Barber et al. JFE international study explicitly covers the "
+        "US as well. No existing US-lane candidate or registered strategy carries the "
+        "'earnings_drift'/'seasonality_calendar' tags yet, so this is a genuinely new factor family "
+        "for the US lane specifically. Sequenced LAST of the US lane's queued ports per this "
+        "candidate's own research_roadmap.py entry: EARNINGS_HISTORY_LIMIT caps the announcement-"
+        "date history at roughly four years, materially shorter than the backtest span available to "
+        "every other US-lane candidate, so this verdict is more period-dependent than the others. "
+        "The India version's PASS and paper-trading status should be read as encouraging context "
+        "only, not a strong prior for this US run -- the published India within-country coefficient "
+        "itself was positive but NOT statistically significant (t = 0.63)."
+    ),
+    assumptions_impact=(
+        EARNINGS_ANNOUNCEMENT_PREMIUM.assumptions_impact
+        + " NEW for this variant: none of the above assumption-impact reasoning changes with "
+        "market -- every estimate above was already about the STRATEGY's own documented-rules "
+        "gaps, not about India specifically, so it applies unchanged here. One market-specific "
+        "addition: S&P 500 constituents should have BETTER earnings-date coverage and reliability "
+        "via yfinance than the NSE universe this strategy was originally tested against, but the "
+        "four-year history depth is unchanged by market -- it is a property of "
+        "EARNINGS_HISTORY_LIMIT, not of which exchange the symbols trade on."
+    ),
+)
+
+
 CRYPTO_XS_MOMENTUM = PublishedStrategy(
     name="Crypto Cross-Sectional Momentum",
     source_citation=(
