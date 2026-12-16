@@ -457,6 +457,32 @@ PAPER_US_STRATEGIES = {
                                   ),
                                   "price_delay_percentile",
                               )),
+    # Added 2026-12-16. Live construction differs from research in exactly one injected
+    # dependency, same reason as the India entry above: a holiday calendar so "today is the
+    # month's last trading day" can be answered for the final bar. The India entry uses NSE's
+    # calendar; this one uses deployment/us_trading_calendar.py (NYSE/Nasdaq holidays), added in
+    # this same PR since no US-market trading calendar existed yet. The extra-columns fn is the
+    # SAME compute_announcement_features_by_symbol() the research wrapper
+    # (run_earnings_announcement_premium_us_experiment) passes to the backtest -- a DataFrame of
+    # three named columns per symbol, not a percentile Series, so no _renamed()/_ranked() wrapper
+    # fits here either (same shape as us_turn_of_month's entry above).
+    "us_earnings_announcement_premium": (
+        lambda: __import__(
+            "swing_research.strategies.earnings_announcement_premium",
+            fromlist=["EarningsAnnouncementPremiumStrategy"],
+        ).EarningsAnnouncementPremiumStrategy(
+            is_last_trading_day_fn=__import__(
+                "deployment.us_trading_calendar", fromlist=["is_last_trading_day_of_month"]
+            ).is_last_trading_day_of_month,
+        ),
+        lambda data: __import__(
+            "swing_research.announcement_features", fromlist=["compute_announcement_features_by_symbol"]
+        ).compute_announcement_features_by_symbol(
+            data,
+            __import__("data.fetch_earnings_calendar", fromlist=["get_announcement_date_history"])
+            .get_announcement_date_history(list(data.keys()), max_age_days=30),
+        ),
+    ),
 }
 
 # strategy_key -> (strategy factory, symbols getter, extra-columns fn) -- run_pool_e.py's shape, with
