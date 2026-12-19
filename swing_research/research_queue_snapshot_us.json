@@ -4,8 +4,8 @@
     "name": "Earnings Announcement Premium (US)",
     "mode": "backtest",
     "in_progress": true,
-    "stale": false,
-    "claimed_days_ago": 1.7500415448379631,
+    "stale": true,
+    "claimed_days_ago": 2.000010975590278,
     "horizon_lane": "swing"
   }
 }
