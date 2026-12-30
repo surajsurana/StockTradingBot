@@ -1998,6 +1998,77 @@ def run_earnings_announcement_premium_experiment(data: dict, start_date: date, e
     )
 
 
+def run_earnings_announcement_premium_us_experiment(data: dict, start_date: date, end_date: date,
+                                                     starting_capital: float = 100_000,
+                                                     n_walk_forward_windows: int = 3,
+                                                     narrative_api_key: str = "",
+                                                     narrative_call_fn: Optional[Callable[[str], str]] = None,
+                                                     experiments_dir: str = SWING_EXPERIMENTS_DIR,
+                                                     knowledge_base_path: str = SWING_KNOWLEDGE_BASE_PATH,
+                                                     skip_regime_breakdown: bool = False,
+                                                     announcement_dates_by_symbol: Optional[dict] = None) -> str:
+    """
+    US-market counterpart to run_earnings_announcement_premium_experiment() -- the EXACT SAME
+    Strategy class, unmodified, against US equity `data` (S&P 500 universe,
+    swing_research/universe_us.py) instead of NSE data. See run_minervini_us_experiment()'s own
+    docstring for the full reasoning (identical pattern, different strategy).
+
+    The one input that genuinely needed review for this port (per this candidate's own
+    research_roadmap.py entry -- "the one port where the India class may genuinely need
+    US-specific review rather than straight reuse"): announcement DATES. They come from
+    data/fetch_earnings_calendar.get_announcement_date_history(), which is already
+    market-agnostic -- it wraps yfinance's Ticker.get_earnings_dates(), takes bare symbols
+    exactly as it does NSE's ".NS"-suffixed ones, and the disk cache is keyed by symbol, so bare
+    US tickers and ".NS" India tickers never collide in the same cache file. Nothing in
+    swing_research/announcement_features.py (the feature computation itself) is NSE-specific
+    either. So this wrapper needed NO changes to either module -- only the universe and price
+    data passed in differ, same as every other US port.
+
+    `starting_capital` defaults to 100,000 (US dollars, not rupees -- this is only the
+    backtest's internal position-sizing capital, unrelated to whatever capital a later paper
+    pool is actually seeded with). `announcement_dates_by_symbol` is injectable for tests, same
+    reason as the India wrapper.
+    """
+    from swing_research.strategies.earnings_announcement_premium import (
+        EarningsAnnouncementPremiumStrategy, REQUIRED_PRIOR_YEAR_ANNOUNCEMENTS, STOP_LOSS_PCT,
+    )
+    from swing_research.published_research_analyst import EARNINGS_ANNOUNCEMENT_PREMIUM_US
+    from swing_research.announcement_features import (
+        VCR_LAG_MONTHS, VCR_MIN_ANNOUNCEMENT_MONTHS, VCR_MIN_MONTHS, VCR_WINDOW_MONTHS,
+        compute_announcement_features_by_symbol,
+    )
+
+    if announcement_dates_by_symbol is None:
+        from data.fetch_earnings_calendar import get_announcement_date_history
+        announcement_dates_by_symbol = get_announcement_date_history(list(data.keys()))
+    covered = sum(1 for symbol in data if announcement_dates_by_symbol.get(symbol))
+    print(f"Announcement-date history available for {covered}/{len(data)} symbol(s)")
+    extra_columns = compute_announcement_features_by_symbol(data, announcement_dates_by_symbol)
+
+    strategy = EarningsAnnouncementPremiumStrategy()
+    return run_generic_swing_experiment(
+        strategy, EARNINGS_ANNOUNCEMENT_PREMIUM_US, data, start_date, end_date, starting_capital,
+        n_walk_forward_windows, extra_columns_by_symbol=extra_columns,
+        narrative_api_key=narrative_api_key, narrative_call_fn=narrative_call_fn,
+        experiments_dir=experiments_dir, knowledge_base_path=knowledge_base_path,
+        skip_regime_breakdown=skip_regime_breakdown,
+        extra_parameters={
+            "eap_risk_pct_per_unit": strategy.risk_pct_per_unit,
+            "eap_stop_loss_pct": STOP_LOSS_PCT,
+            "eap_required_prior_year_announcements": REQUIRED_PRIOR_YEAR_ANNOUNCEMENTS,
+            "eap_entry_exit": "last trading day of month t-1 close -> last trading day of month t close",
+            "eap_ranking": "volume concentration ratio (Signal.confidence), NaN ranks last",
+            "eap_vcr_window_months": VCR_WINDOW_MONTHS,
+            "eap_vcr_lag_months": VCR_LAG_MONTHS,
+            "eap_vcr_min_months": VCR_MIN_MONTHS,
+            "eap_vcr_min_announcement_months": VCR_MIN_ANNOUNCEMENT_MONTHS,
+            "eap_announcement_history_coverage": f"{covered}/{len(data)}",
+            "eap_long_only": True,
+            "eap_market": "US",
+        },
+    )
+
+
 def run_downside_beta_experiment(data: dict, start_date: date, end_date: date,
                                  starting_capital: float = 1_000_000,
                                  n_walk_forward_windows: int = 3,

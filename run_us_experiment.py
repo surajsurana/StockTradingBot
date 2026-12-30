@@ -107,6 +107,13 @@ RUNNERS = {
         "Price Delay Factor (Slow Information Diffusion), Hou & Moskowitz (2005) -- a new "
         "rolling multi-lag-regression estimator against the frozen S&P 500 universe, with the "
         "S&P 500 index as the market series."),
+    # Added 2026-12-16. Sequenced last of the US lane's queued cross-market ports per this
+    # candidate's own research_roadmap.py entry -- EARNINGS_HISTORY_LIMIT caps the announcement-
+    # date history at ~4 years, shorter than every other US-lane candidate's backtest span.
+    "us_earnings_announcement_premium": (
+        lambda: _director().run_earnings_announcement_premium_us_experiment,
+        "Earnings Announcement Premium, US variant (the unmodified India Strategy class and "
+        "announcement-feature pipeline against the frozen S&P 500 universe)"),
 }
 
 
