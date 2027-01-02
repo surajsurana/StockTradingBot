@@ -3003,6 +3003,241 @@ CANDIDATES = [
         research_value_score=6, data_availability_score=10, implementation_feasibility_score=8,
         horizon_lane="crypto", market="Global",
     ),
+
+    # =================================================================================
+    # Monthly discovery pass (2027-01-02). Per-lane counts recomputed directly from this file via
+    # build_roadmap() before searching (not trusted from any stale comment above): india 12
+    # researchable/20 blocked, crypto 5 researchable/2 blocked, us 8 researchable/1 blocked -- crypto
+    # and US remain the thin lanes, so this pass is weighted toward them, the same direction as every
+    # monthly pass since 2026-10-02. Two candidates this run, both verified real via WebSearch
+    # 2027-01-02, not from memory:
+    #
+    #   - crypto_downside_beta: a cross-market port of this program's own registered India strategy
+    #     'downside_beta' (PASS, deployment_status RESEARCH -- recorded below as context, never as
+    #     evidence), independently corroborated by TWO real, crypto-specific peer-reviewed studies that
+    #     find the same positive downside-risk premium and the same sign the India version trades on --
+    #     the same "port + independent crypto-specific corroboration" pattern as the 2026-10-27 pass's
+    #     crypto_max_effect and crypto_short_term_reversal.
+    #   - us_volatility_managed_momentum: a cross-market port in the OPPOSITE direction from every other
+    #     port on this roadmap. This program's own crypto_vol_managed strategy (REJECT, ARCHIVED)
+    #     applies Moreira & Muir's volatility-managed-exposure mechanism to crypto, but the mechanism's
+    #     ORIGINATING evidence is US equities, and its single best-documented application is specifically
+    #     MOMENTUM (Barroso & Santa-Clara 2015 report risk-managed momentum's Sharpe ratio nearly
+    #     doubling) -- a mechanism this program already runs live in the US lane as
+    #     cross_sectional_momentum_us (PASS, PAPER_TRADING). The crypto REJECT is recorded as context,
+    #     never as evidence against testing this mechanism in its home market on its best application.
+    #
+    # A third candidate (an on-chain/network-activity crypto factor, via Cong, Karolyi, Tang & Zhao,
+    # "Crypto Value, Factor Pricing, and Market Segmentation," Management Science, DOI
+    # 10.1287/mnsc.2024.05875, plus a corroborating Liebi 2021 working paper) was drafted this run and
+    # then DROPPED before being added here: checking this program's own OPEN, unmerged pull requests
+    # (not just merged main) surfaced PR #13 (branch discovery/2026-11-2, "4 new candidates found
+    # (November 2026)"), still awaiting human review, which already proposes 'crypto_network_onchain_"
+    # activity' -- the SAME core mechanism and the SAME data gap (on-chain active-address/usage history,
+    # confirmed absent), via Liu & Tsyvinski (2021, Review of Financial Studies) instead. Adding a second,
+    # near-duplicate on-chain candidate under a different key would hand the human reviewer two competing
+    # PRs proposing the same idea -- this pass's own deduplication rule applied to an unmerged PR as much
+    # as to CANDIDATES itself, not a reason to add it again under a different name.
+    #
+    # Cross-market-port bookkeeping checked before writing these: deployment/state/strategy_registry.json,
+    # EXISTING_STRATEGY_TAGS and every OPEN pull request (via `gh api repos/.../pulls?state=all`) were all
+    # read in full. No existing crypto CandidateProfile or registered strategy carries a downside-
+    # CONDITIONAL risk_based tag (crypto_idiosyncratic_volatility's own risk_based tag is an unconditional
+    # residual-volatility measure, a different mechanism) -- a genuine gap, not a duplicate. No existing
+    # US CandidateProfile or registered strategy scales an existing portfolio's exposure by trailing
+    # realized volatility -- genuinely new for the US lane, and mechanically distinct from every
+    # risk-based CROSS-SECTIONAL sort already on this roadmap (downside_beta, us_downside_beta,
+    # betting_against_beta): those rank stocks against each other by a risk measure; this instead
+    # TIME-SCALES one existing portfolio's net exposure, never ranking anything.
+    # =================================================================================
+    CandidateProfile(
+        key="crypto_downside_beta",
+        name="Downside Beta / Downside Risk (Crypto)",
+        authors="Dobrynskaya, V.; Zhang, W., Li, Y., Xiong, X. and Wang, P.",
+        publication="Dobrynskaya, V. (2024), \"Is downside risk priced in cryptocurrency market?\", "
+                     "International Review of Financial Analysis, Vol. 91, article 102947 (DOI "
+                     "10.1016/j.irfa.2023.102947), Elsevier; Zhang, W., Li, Y., Xiong, X. and Wang, P. "
+                     "(2021), \"Downside risk and the cross-section of cryptocurrency returns,\" Journal "
+                     "of Banking & Finance, Vol. 133, article 106246 (DOI 10.1016/j.jbankfin.2021.106246) "
+                     "-- both verified real via WebSearch 2027-01-02 (confirmed authors, journals, "
+                     "volumes, article numbers and DOIs), not from memory. The underlying downside-beta "
+                     "measure is Ang, A., Chen, J. and Xing, Y. (2006), \"Downside Risk,\" The Review of "
+                     "Financial Studies, Vol. 19, No. 4 -- the same citation already recorded for this "
+                     "program's India implementation (downside_beta, PASS, deployment_status RESEARCH).",
+        year=2024,
+        asset_class="Cryptocurrencies, cross-sectional",
+        direction="Long-only TOP quintile/decile (highest downside beta) -- the same side the India "
+                  "version's premium accrues to, and the side both crypto-specific papers below confirm "
+                  "for crypto as well; a disclosed reduction from each paper's long-short construction.",
+        factor_family="Risk-based (downside-conditional, crypto-specific)",
+        factor_tags={"risk_based", "crypto_factor"},
+        mechanism="Dobrynskaya estimates each coin's beta conditional on days the crypto market falls "
+                  "below its average return and finds downside-beta is the ONLY risk sort among those she "
+                  "tests that produces a monotonically rising return pattern across quintiles -- a "
+                  "positive, statistically significant downside-risk premium, with the symmetric upside-"
+                  "beta premium insignificant or negative, exactly the asymmetry Ang-Chen-Xing (2006) "
+                  "predict and this program's own India strategy trades on. Zhang, Li, Xiong and Wang "
+                  "independently corroborate with a related downside-risk measure and build a three-factor "
+                  "model (market, size, momentum) augmented with their downside-risk factor. Identical "
+                  "mechanism to the registered India strategy 'downside_beta' (PASS, deployment_status "
+                  "RESEARCH); the open question is purely whether the premium survives on this platform's "
+                  "own 40-coin liquid-USDT universe, a different composition from either paper's broader "
+                  "coin sample. Mechanically distinct from every existing crypto candidate/strategy's use "
+                  "of volatility: crypto_idiosyncratic_volatility cross-sectionally ranks coins by "
+                  "UNCONDITIONAL residual volatility from a single market-model regression, never "
+                  "conditioning on market direction the way downside beta does, and crypto_vol_managed "
+                  "(already implemented, REJECT) TIME-SCALES one portfolio's own net exposure by its own "
+                  "trailing volatility, never cross-sectionally ranking coins against each other at all.",
+        typical_holding_period="Monthly beta_minus estimation from trailing daily returns and monthly "
+                                "quintile rebalance, matching both source papers' primary specification "
+                                "and this program's own India downside_beta.py implementation exactly.",
+        holding_days_min=25, holding_days_max=35,
+        expected_trade_frequency="Moderate",
+        data_requirements=["daily_ohlcv_history"],
+        known_strengths="Fully implementable TODAY from data already fetched (crypto daily OHLCV via "
+                        "data/fetch_crypto.py) -- no new data source needed, unlike this roadmap's "
+                        "Size Factor and on-chain Value candidates. Directly reuses existing, market-"
+                        "agnostic machinery: the conditional-covariance calculation in "
+                        "swing_research/strategies/downside_beta.py needs no NSE-specific code to run on "
+                        "crypto returns, and the crypto-market-factor proxy this would condition on "
+                        "already exists (swing_research/cross_sectional.py's "
+                        "compute_crypto_market_factor_close(), built for and already disclosed under "
+                        "crypto_idiosyncratic_volatility's own known_strengths) -- the same "
+                        "'new experiment over existing code, not a new strategy to write' pattern already "
+                        "established for the equity cross-market ports. Two independent, real, "
+                        "peer-reviewed studies (IRFA 2024, JBF 2021) both find the SAME sign as this "
+                        "program's own India strategy -- a genuine, crypto-specific replication, not a "
+                        "bare analogy the way a first-time port must otherwise assume.",
+        known_weaknesses="Shares this program's 'risk_based' factor tag with crypto_idiosyncratic_volatility "
+                         "(candidate, not yet registered) -- a real but partial conceptual overlap (both "
+                         "are market-model-regression-based risk measures), though the conditioning "
+                         "mechanism (downside-specific vs. unconditional residual) is genuinely different, "
+                         "so only a meaningful, not full, diversification credit is warranted if both are "
+                         "eventually implemented. India's own downside_beta PASS carries deployment_status "
+                         "RESEARCH rather than PAPER_TRADING -- a real but lower-conviction PASS than this "
+                         "program's typical paper-trading promotions (the same caveat already disclosed for "
+                         "us_downside_beta), so it should be read as encouraging context, not strong prior "
+                         "evidence; this still earns its own full walk-forward verdict on crypto data. Both "
+                         "crypto-specific source papers test broader, more diverse coin universes (Zhang et "
+                         "al. do not disclose their exact coin count in the abstract reviewed here; "
+                         "Dobrynskaya's is not confirmed against this platform's specific 40-coin universe) "
+                         "than this platform's deliberately large/liquid CRYPTO_UNIVERSE, so the premium's "
+                         "magnitude on this platform's own universe needs verifying empirically, not "
+                         "assumed to match either paper's headline number.",
+        academic_replication_quality="Two independent, real, peer-reviewed studies (International Review of "
+                                      "Financial Analysis 2024 and Journal of Banking & Finance 2021, "
+                                      "different authors, different samples) both find a significant, "
+                                      "positive downside-risk premium in crypto with the same sign as the "
+                                      "foundational equity paper (Ang-Chen-Xing 2006) this program's India "
+                                      "strategy already trades on -- a genuine, if still young, replication "
+                                      "across markets.",
+        evidence_sufficiency_note="Sufficient to research, and better-evidenced than a typical first-time "
+                                   "port: two real, crypto-specific, peer-reviewed studies corroborate the "
+                                   "same sign already traded in India, not just an unverified by-analogy "
+                                   "extrapolation from the equity literature.",
+        academic_evidence_score=7, expected_robustness_score=5, operational_simplicity_score=7,
+        research_value_score=7, data_availability_score=10, implementation_feasibility_score=8,
+        horizon_lane="crypto", market="Global",
+    ),
+    CandidateProfile(
+        key="us_volatility_managed_momentum",
+        name="Volatility-Managed Momentum (US)",
+        authors="Moreira, A. and Muir, T.; Barroso, P. and Santa-Clara, P.",
+        publication="Moreira, A. and Muir, T. (2017), \"Volatility-Managed Portfolios,\" The Journal of "
+                     "Finance, Vol. 72, No. 4, 1611-1644 (DOI 10.1111/jofi.12513) -- the same citation "
+                     "already recorded for this program's registered crypto strategy 'crypto_vol_managed' "
+                     "(REJECT, ARCHIVED); Barroso, P. and Santa-Clara, P. (2015), \"Momentum has its "
+                     "moments,\" Journal of Financial Economics, Vol. 116, No. 1, 111-120 (DOI "
+                     "10.1016/j.jfineco.2014.11.010) -- both verified real via WebSearch 2027-01-02 "
+                     "(confirmed authors, journals, volumes/pages and DOIs), not from memory. Both "
+                     "papers' samples are US equities -- the mechanism's ORIGINATING market, unlike this "
+                     "program's existing crypto_vol_managed application.",
+        year=2017,
+        asset_class="Single-stock equities (US, S&P 500 universe) -- an exposure-timing OVERLAY on an "
+                    "existing cross-sectional momentum portfolio, not a new stock-selection rule or asset "
+                    "class.",
+        direction="Long-only, exposure-scaling overlay (no short leg, matching every other candidate in "
+                  "this program) -- scales the already-live Cross-Sectional Momentum (US) portfolio's net "
+                  "exposure DOWN after high-realized-variance months and UP after calm ones; it does not "
+                  "change which stocks are held, only how much capital the existing selection gets.",
+        factor_family="Volatility-managed exposure / volatility timing",
+        factor_tags={"risk_based"},
+        mechanism="Volatility clusters strongly from one month to the next while expected returns do not, "
+                  "so the risk-return trade-off is worst right after a volatile month; scaling a "
+                  "portfolio's exposure by the inverse of the prior month's realized variance -- less "
+                  "after volatile months, more after calm ones -- raised the Sharpe ratio of the US "
+                  "market and most factor portfolios Moreira & Muir tested (1926-2015), with the gain "
+                  "concentrated in sidestepping the worst drawdowns rather than in higher average returns. "
+                  "Barroso & Santa-Clara isolate the SAME mechanism specifically for MOMENTUM and find the "
+                  "largest effect in this entire literature: risk-managed momentum's Sharpe ratio nearly "
+                  "doubles (reported as roughly 0.53 to 0.97 across secondary summaries of their 1927-2011 "
+                  "sample), because momentum's own volatility is unusually predictable and its crashes are "
+                  "unusually severe and clustered -- exactly the failure mode this program's own live "
+                  "cross_sectional_momentum_us (PASS, PAPER_TRADING) is structurally exposed to and has no "
+                  "mechanism to defend against today. Identical mechanism to the registered crypto strategy "
+                  "'crypto_vol_managed' (REJECT, ARCHIVED, applied there to a basket of five major coins' "
+                  "own price exposure) -- the open question is whether the mechanism performs better in "
+                  "ITS OWN originating market and, specifically, on the momentum application the "
+                  "literature itself singles out as the strongest case, rather than on the crypto "
+                  "application it was REJECTed on. Mechanically distinct from every risk-based "
+                  "CROSS-SECTIONAL sort already on this roadmap (downside_beta, us_downside_beta, "
+                  "betting_against_beta, crypto_idiosyncratic_volatility): those rank many assets against "
+                  "each other by a risk characteristic; this instead TIME-SCALES one already-selected "
+                  "portfolio's aggregate exposure up and down over time, never ranking anything.",
+        typical_holding_period="Monthly variance re-estimation and exposure rescaling, matching both "
+                                "source papers' own monthly variance-scaling design and the monthly "
+                                "rebalance cadence cross_sectional_momentum_us already runs on.",
+        holding_days_min=25, holding_days_max=35,
+        expected_trade_frequency="Moderate -- a monthly exposure adjustment on top of whatever trading the "
+                                 "underlying momentum portfolio already does, not a separate trade stream.",
+        data_requirements=["daily_ohlcv_history"],
+        known_strengths="Two top-tier journal sources (Journal of Finance, Journal of Financial Economics), "
+                        "both extremely well cited, and the US sample IS each paper's own sample -- this is "
+                        "the mechanism's home market, a stronger evidentiary position than this program's "
+                        "existing crypto_vol_managed application started from. Needs nothing beyond the "
+                        "daily OHLCV already fetched for the frozen S&P 500 universe and already computed "
+                        "for the live cross_sectional_momentum_us strategy -- no new data source at all. "
+                        "Implementation reuses real, existing, market-agnostic machinery: "
+                        "swing_research/strategies/crypto_vol_managed.py's inverse-realized-variance "
+                        "weight-scaling logic contains no crypto-specific code and is the same general "
+                        "approach this candidate would apply to an equity portfolio's weights instead of a "
+                        "coin basket's. Directly testable against a strategy this program already runs "
+                        "live (cross_sectional_momentum_us), not a new Strategy subclass added speculatively "
+                        "ahead of any question it answers.",
+        known_weaknesses="The mechanism's own ARCHIVED result in this program (crypto_vol_managed, REJECT) "
+                         "is real, disclosed context that should temper expectations, even though it is a "
+                         "different asset class with a different volatility regime and is not evidence "
+                         "against the US equity application specifically. A real academic critique exists: "
+                         "Cederburg, S. et al. (Journal of Financial Economics, 2020) report that Moreira & "
+                         "Muir's own volatility-managed result holds in their specific sample but does NOT "
+                         "systematically outperform across a broader set of anomaly portfolios out of "
+                         "sample -- this candidate should be read as 'worth testing on this platform's own "
+                         "momentum strategy and period,' not as an assured improvement. Operationally this "
+                         "is the one candidate on this entire roadmap that is NOT a standalone Strategy "
+                         "subclass generating its own entries/exits -- it is an overlay that needs wiring "
+                         "into an already-running strategy's position sizing, a structurally different, and "
+                         "real, integration question that every other CandidateProfile here avoids by "
+                         "design. Shares the 'risk_based' factor tag with this roadmap's other risk-based "
+                         "candidates, though the TIME-SCALING mechanism (see mechanism field) is genuinely "
+                         "different in kind from their CROSS-SECTIONAL ranking, so only a partial, not full, "
+                         "overlap penalty is warranted if more than one is eventually implemented.",
+        academic_replication_quality="Two independent top-tier journal papers agree on the mechanism and "
+                                      "its concentration in momentum specifically, partially offset by at "
+                                      "least one later, more skeptical top-tier paper (Cederburg et al. "
+                                      "2020 JFE) questioning how well it generalizes beyond the original "
+                                      "sample and factor set -- a genuine, live academic debate, the same "
+                                      "honest framing this roadmap already applies to its other contested "
+                                      "crypto and US candidates.",
+        evidence_sufficiency_note="Sufficient to research, and unusually well-positioned among this "
+                                   "roadmap's candidates: it tests a real mechanism, already coded once for "
+                                   "a different asset class, on the exact application (momentum) its own "
+                                   "literature says is strongest, against a strategy already live on this "
+                                   "platform -- the research cost is mostly the position-sizing integration, "
+                                   "not new signal construction.",
+        academic_evidence_score=9, expected_robustness_score=5, operational_simplicity_score=6,
+        research_value_score=8, data_availability_score=10, implementation_feasibility_score=7,
+        horizon_lane="swing", market="US",
+    ),
 ]
 
 
